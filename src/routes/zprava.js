@@ -20,6 +20,7 @@ import { zalozZasilku, vyzvedniZasilku, zrusZasilku, cekaZasilka, ZASILKA_ID_RE 
 import { platnyKod, zapisUziti } from '../uziti.js';
 import { config } from '../config.js';
 import { overPoskytovatele } from '../poskytovatel.js';
+import { nahlasRozbor } from '../hlaseni.js';
 
 export const zprava = Router();
 const MIME = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -74,6 +75,8 @@ zprava.post('/rozbor', h(async (req) => {
   const v = r.vysledek || {};
   const sp = r.spotreba || {};
   const uz = zapisUziti({ kod: kdo.kod, ico: kdo.ico, poskytovatel: kdo.nazev, bajtu: data.length, ocr: z.ocr, zdroj: r.zdroj, model: r.model, vstup: sp.vstup, vystup: sp.vystup, volani: sp.volani, usd: sp.usd, sekund: Math.round((Date.now() - t0) / 1000) });
+  // 0.11.151: tokeny a cena rozboru do agendy poskytovatelů ve Fakturaci JHN (na pozadí, bez obsahu a pacienta)
+  if (kdo.ico) nahlasRozbor(req.headers['x-prukaz-prihlaseni'], uz, ip(req)).catch(() => {});
   /* pojistka: kdyby se jméno nebo RČ pacienta dostalo do navržených řádků (rozbor vrací text s obnovenými zástupnými značkami),
      v odpovědi se nahradí „…“ – jméno patří jen do Průkazu, kam si ho pacient napíše sám */
   const id0 = r.identita || {}, rcCisla = String(id0.rc || '').replace(/\D/g, '');

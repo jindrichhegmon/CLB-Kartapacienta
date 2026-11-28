@@ -28,6 +28,9 @@
   (Fakturace JHN, CLB1 `JHNICO_PrukazPoskytovatel`, jhn-apps `prukaz-overeni`; zdroj DialogusPrukaz `poskytovatele/`). Web pošle přihlášení
   v hlavičce `x-prukaz-prihlaseni` a Karta se jen zeptá agendy (`src/poskytovatel.js`, `KP_PRUKAZ_OVERENI_URL`) – PIN nikdy nevidí, do CLB1
   nesahá. Spotřeba se pak počítá IČO poskytovatele. `KP_ZPRAVA_KODY` zůstává jen jako dočasná náhrada do zavedení přihlášení na webu.
+  Od 0.11.151 se každý rozbor přihlášeného poskytovatele ohlásí agendě (`src/hlaseni.js`, akce `rozbor`, token `KP_PRUKAZ_OVERENI_TOKEN`
+  doplní `DialogusPrukaz/poskytovatele/nasadit.sh`): jen čísla ze spotřeby (čas, kB, OCR, zdroj, model, tokeny, cena, doba, IP lékaře) –
+  nikdy obsah ani pacient. Fakturace JHN je ukazuje v agendě (Přihlášení a rozbory). Hlášení běží na pozadí a rozbor nezastaví.
 - Jednoduchý režim organizace (`A_KP_Nastaveni.REZIM_JEDNODUCHY = '1'`, Správa → Nastavení): jen skrývá obrazovky (centrála: třída `jednoduchy`
   na `<html>`, prvky `jen-plny`), data ani audit se nemění. V něm smí sestra totéž co lékař (`opravneni()`, `sUzivatelem`) a garantem nového
   pacienta je vždy pracoviště přihlášeného uživatele.

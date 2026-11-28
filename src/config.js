@@ -65,9 +65,12 @@ export const config = {
   // 0.11.150: poskytovatelé a jejich PINy jsou v databázi fakturace (agenda Průkaz – poskytovatelé, jhn-apps aplikace prukaz-overeni) –
   // přihlášení ze Zprávy do Průkazu (hlavička x-prukaz-prihlaseni) se ověřuje tam; prázdné = jen kódy z KP_ZPRAVA_KODY
   prukazOvereniUrl: env('KP_PRUKAZ_OVERENI_URL', 'https://95-216-201-2.sslip.io/api/apps/prukaz-overeni'),
+  // 0.11.151: každý rozbor přihlášeného poskytovatele (tokeny AI, cena – bez obsahu a pacienta) se ohlásí agendě do Fakturace JHN
+  // (prukaz-overeni, akce rozbor). Sdílený token = PRUKAZ_OVERENI_TOKEN v /opt/jhn-apps/.env – doplní DialogusPrukaz/poskytovatele/nasadit.sh.
+  prukazOvereniToken: env('KP_PRUKAZ_OVERENI_TOKEN'),
   // kam se zapisuje spotřeba (jeden řádek JSON na rozbor); složka data/zprava se při nasazení nemaže (deploy/vps-deploy.sh)
   zpravaData: env('KP_ZPRAVA_DATA', 'data/zprava'),
-  verze: '0.11.150',
+  verze: '0.11.151',
 };
 
 export function zkontrolujKonfiguraci() {
