@@ -15,7 +15,8 @@
   body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
   header{background:linear-gradient(135deg,#1d3557,#2f80d1);color:#fff;padding:16px}
   header .in{max-width:900px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-  header img{height:46px;background:#fff;border-radius:8px;padding:4px}
+  header .loga{display:flex;gap:8px;flex:none}
+  header img{height:54px;width:auto;background:#fff;border-radius:8px;padding:4px;display:block}
   header h1{margin:0;font-size:22px}
   header p{margin:2px 0 0;opacity:.88;font-size:14px}
   main{max-width:900px;margin:0 auto;padding:16px}
@@ -39,7 +40,7 @@
   .banner{border-radius:10px;padding:10px 12px;margin:8px 0;font-size:15px}
   .banner.ok{background:#e6f4ec;color:#145c34}.banner.warn{background:#fdf3e1;color:#7a5212}.banner.crit{background:#fbe9e7;color:#8e2a1f}
   .muted{color:var(--muted);font-size:14px}
-  .drop{border:2px dashed #a9c2dd;border-radius:14px;padding:26px 16px;text-align:center;background:#f7fbff;cursor:pointer}
+  .drop{display:block;border:2px dashed #a9c2dd;border-radius:14px;padding:26px 16px;text-align:center;background:#f7fbff;cursor:pointer}
   .drop.nad{background:#e6f0fb;border-color:var(--accent)}
   .drop b{font-size:17px}
   .kod{font:700 clamp(28px,7vw,44px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--ink);margin:14px 0 4px;user-select:all}
@@ -61,7 +62,7 @@
 </head>
 <body>
 <header><div class="in">
-  <img src="logo-centrum.png" alt="Centrum pro léčbu bolesti a paliativní medicínu Zlín">
+  <div class="loga"><img src="logo-centrum.png" alt="Centrum pro léčbu bolesti a paliativní medicínu Zlín"><img src="logo-dialogus.png" alt="Dialogus"></div>
   <div><h1>Zpráva do Průkazu</h1><p>Nahrajte dekurz nebo zprávu – údaje se přečtou a přes kód je pacient uloží do Průkazu pacienta</p></div>
 </div></header>
 <main>
@@ -115,7 +116,7 @@
     </div>
   </section>
 </main>
-<footer>Zpráva do Průkazu · Centrum pro léčbu bolesti a paliativní medicínu Zlín · Bez přihlášení, nic se neukládá – ani v prohlížeči, ani na serveru (zašifrovaná zpráva nejvýš 30 minut do převzetí).</footer>
+<footer>Zpráva do Průkazu · Centrum pro léčbu bolesti a paliativní medicínu Zlín a Dialogus · Bez přihlášení, nic se neukládá – ani v prohlížeči, ani na serveru (zašifrovaná zpráva nejvýš 30 minut do převzetí).</footer>
 <script src="qrcode.js"></script>
 <script>
 const API = 'https://kartapacienta.95-216-201-2.sslip.io';
