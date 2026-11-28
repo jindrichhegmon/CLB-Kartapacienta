@@ -746,7 +746,7 @@ Rodina se ke kartě pacienta dostane buď **PINem na telefonu u lůžka** (kapit
 
 Samostatná malá aplikace **Zpráva do Průkazu** – https://zprava-do-prukazu.netlify.app – **bez přihlášení a bez vazby na Kartu pacienta**. Hodí se pro lékaře kdekoli (nemocnice, praktický lékař, ambulance), kdo chce pacientovi dostat údaje ze zprávy do jeho Průkazu pacienta. Pacient se do Karty nezakládá a zprávy se neukládají.
 
-Čtení a rozbor zprávy je **placená služba** (od 0.11.149): lékař zadá svůj **8místný kód lékaře**, který dostal od provozovatele, a každý rozbor se počítá tomuto kódu. Kód si prohlížeč umí zapamatovat.
+Čtení a rozbor zprávy je **placená služba** (od 0.11.149). Poskytovatelé a jejich **8místné PINy** vede provozovatel v agendě **Průkaz – poskytovatelé** ve Fakturaci (od 0.11.150): poskytovatel se zavede podle IČO, dostane PIN a ve Zprávě do Průkazu se přihlásí IČO + PINem. Server Karty si přihlášení ověří v agendě a každý rozbor počítá IČO poskytovatele. Do zavedení přihlášení na webu platí dočasně i 8místný kód lékaře z nastavení serveru.
 
 1. Zadejte **kód lékaře** a nahrajte **dekurz nebo zprávu** (PDF i naskenované, nebo fotku). Server zprávu přečte a rozebere – **do AI jde jen text bez jména, rodného čísla, adresy a telefonů** a jméno se ze serveru nevrací.
 2. Zkontrolujte a opravte diagnózy, léky a alergie; nechte zaškrtnuté **Přiložit i samotnou zprávu**.
@@ -755,7 +755,7 @@ Samostatná malá aplikace **Zpráva do Průkazu** – https://zprava-do-prukazu
 
 Údaje se v prohlížeči **zašifrují klíčem z kódu** – server dostane jen číslo zásilky a šifru, zprávu přečíst neumí. Šifra čeká nejvýš **30 minut a vydá se jen jednou**, pak se smaže; do databáze se nic neukládá. Jméno pacienta se nepřenáší – je jen v jeho Průkazu. Protože kód mají jen lékaři a lékař údaje před odesláním zkontroloval, v Průkazu se uloží jako **ověřené lékařem** (zdroj *od lékaře*); zpráva jde do Dokumentů.
 
-**Náklady a vyúčtování (provozovatel):** server si ke každému rozboru zapíše kód lékaře, počet tokenů AI a cenu (bez obsahu zprávy a bez jména). Přehled po kódech a měsících je ve správě tenantů (`/tenanti/`) v panelu **Zpráva do Průkazu – náklady na rozbor zpráv**. Cena se počítá z ceníku AI a kurzu v nastavení serveru (`KP_AI_CENA_VSTUP`, `KP_AI_CENA_VYSTUP`, `KP_KURZ_USD`); platné kódy jsou zatím jen v nastavení serveru (`KP_ZPRAVA_KODY` v `.env`, do gitu nepatří) – při nasazení se na ně zeptá `deploy/vps-deploy.sh`, změna `KODY_ZPRAVA="…" ./deploy/vps-deploy.sh`. Po deseti špatných kódech z jedné adresy se zadávání na hodinu zablokuje.
+**Náklady a vyúčtování (provozovatel):** server si ke každému rozboru zapíše IČO a název poskytovatele (nebo kód lékaře), počet tokenů AI a cenu (bez obsahu zprávy a bez jména). Přehled po kódech a měsících je ve správě tenantů (`/tenanti/`) v panelu **Zpráva do Průkazu – náklady na rozbor zpráv**. Cena se počítá z ceníku AI a kurzu v nastavení serveru (`KP_AI_CENA_VSTUP`, `KP_AI_CENA_VYSTUP`, `KP_KURZ_USD`); platné kódy jsou zatím jen v nastavení serveru (`KP_ZPRAVA_KODY` v `.env`, do gitu nepatří) – při nasazení se na ně zeptá `deploy/vps-deploy.sh`, změna `KODY_ZPRAVA="…" ./deploy/vps-deploy.sh`. Po deseti špatných kódech z jedné adresy se zadávání na hodinu zablokuje.
 
 ## 20. Průkaz pro plán péče – prototyp pacientem řízené karty
 

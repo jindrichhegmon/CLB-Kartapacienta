@@ -8,6 +8,17 @@ import path from 'node:path';
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-zprava-'));
 process.env.KP_ZPRAVA_DATA = DATA;   // spotřeba do dočasné složky
 process.env.KP_ZPRAVA_KODY = '11112222, 33334444';
+// napodobená agenda Průkaz – poskytovatelé (jhn-apps prukaz-overeni): platí jen přihlášení „aaa.bbb“, „neaktivni.x“ = deaktivovaný
+import http from 'node:http';
+const dotazyAgendy = [];
+const agenda = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+  const d = JSON.parse(b || '{}'); dotazyAgendy.push(d); res.setHeader('content-type', 'application/json');
+  if (d.akce === 'over' && d.tokenPrihlaseni === 'aaa.bbb') return res.end(JSON.stringify({ ok: true, result: { poskytovatel: { ico: '12345678', nazev: 'Nemocnice Ukázka', mesto: 'Zlín' } } }));
+  res.statusCode = d.tokenPrihlaseni === 'neaktivni.x' ? 403 : 401; res.end(JSON.stringify({ ok: false, error: 'ne' }));
+}); });
+await new Promise((r) => agenda.listen(0, '127.0.0.1', r));
+agenda.unref();
+process.env.KP_PRUKAZ_OVERENI_URL = `http://127.0.0.1:${agenda.address().port}/api/apps/prukaz-overeni`;
 delete process.env.ANTHROPIC_API_KEY;   // rozbor podle pravidel – zkouška nic neposílá ven
 const { zalozZasilku, vyzvedniZasilku, zrusZasilku, cekaZasilka, ZASILKA_PLATNOST_MS, ZASILKA_MAX_ZNAKU } = await import('../src/zasilka.js');
 const { corsPovolen } = await import('../src/cors.js');
@@ -107,5 +118,35 @@ test('kód lékaře a spotřeba: cena z tokenů, souhrn po kódech a měsících
     const stavy = []; for (let i = 0; i < 12; i++) stavy.push(await zkus(String(10000000 + i)));
     assert.ok(stavy.slice(0, 10).every((x) => x === 403)); assert.equal(stavy[10], 429);
     assert.equal(await zkus('11112222'), 429, 'po zablokování neprojde ani správný kód');
+  } finally { srv.close(); }
+});
+
+test('poskytovatel z databáze fakturace (0.11.150): přihlášení ověří agenda, rozbor se počítá jeho IČO, zásilka je od lékaře', async () => {
+  const { overPoskytovatele, zapomenOvereni } = await import('../src/poskytovatel.js');
+  zapomenOvereni(); dotazyAgendy.length = 0;
+  assert.deepEqual(await overPoskytovatele('aaa.bbb'), { ico: '12345678', nazev: 'Nemocnice Ukázka', mesto: 'Zlín' });
+  await overPoskytovatele('aaa.bbb');
+  assert.equal(dotazyAgendy.length, 1, 'kladné ověření se 2 minuty pamatuje – agendy se neptáme při každém kroku');
+  await assert.rejects(overPoskytovatele('neplatny.token'), (e) => e.status === 401);
+  await assert.rejects(overPoskytovatele('neaktivni.x'), (e) => e.status === 403 && /není aktivní/.test(e.message));
+  await assert.rejects(overPoskytovatele('<script>'), (e) => e.status === 401, 'nesmysl se agendě ani neposílá');
+  await assert.rejects(overPoskytovatele('ccc.ddd', { volej: async () => { throw new Error('síť'); } }), (e) => e.status === 503, 'nedostupná agenda = nepustit');
+
+  const app = express(); app.use(express.json({ limit: '12mb' })); app.use('/api/z', zprava);
+  const srv = app.listen(0); const url = `http://127.0.0.1:${srv.address().port}/api/z`;
+  try {
+    const post = (c, b, token) => fetch(url + c, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.7', ...(token ? { 'x-prukaz-prihlaseni': token } : {}) }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, d: await r.json() }));
+    const pdf = fs.readFileSync(new URL('./zprava-medistar-ukazka.pdf', import.meta.url)).toString('base64');
+    assert.deepEqual((await post('/pristup', {}, 'aaa.bbb')).d.poskytovatel, { ico: '12345678', nazev: 'Nemocnice Ukázka' });
+    assert.equal((await post('/rozbor', { mime: 'application/pdf', data: pdf }, 'neplatny.token')).status, 401);
+    fs.rmSync(path.join(DATA, 'uziti.jsonl'), { force: true });
+    const r = await post('/rozbor', { mime: 'application/pdf', data: pdf }, 'aaa.bbb');
+    assert.equal(r.status, 200, JSON.stringify(r.d));
+    const uz = nactiUziti();
+    assert.equal(uz.length, 1); assert.equal(uz[0].ico, '12345678'); assert.equal(uz[0].poskytovatel, 'Nemocnice Ukázka'); assert.equal(uz[0].kod, '');
+    assert.equal(souhrnUziti().radky[0].kod, 'IČO 12345678'); assert.equal(souhrnUziti().radky[0].poskytovatel, 'Nemocnice Ukázka');
+    assert.equal((await post('/zasilka', { id: ID('f'), sifra }, 'aaa.bbb')).status, 200);
+    assert.equal((await post('/vyzvednout', { id: ID('f') })).d.lekar, true);
+    assert.equal((await post('/zasilka', { id: ID('9'), sifra }, 'neaktivni.x')).status, 403, 'deaktivovaný poskytovatel nic neodešle');
   } finally { srv.close(); }
 });

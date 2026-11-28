@@ -24,6 +24,10 @@
   Od 0.11.149 je rozbor zpoplatněný: jen s 8místným **kódem lékaře** (`KP_ZPRAVA_KODY` jen v `.env` na serveru – kódy nikdy do gitu; ptá se na ně `deploy/vps-deploy.sh`) a každý rozbor se zapíše do
   spotřeby `data/zprava/uziti.jsonl` (`src/uziti.js` – kód, tokeny, cena; nikdy obsah ani identita; soubor se jen doplňuje a při nasazení
   se nemaže). Přehled `GET /api/admin/zprava-uziti` (správa tenantů).
+  Od 0.11.150 (pokyn vlastníka: kódy patří do databáze fakturace): poskytovatelé a jejich 8místné PINy jsou v agendě **Průkaz – poskytovatelé**
+  (Fakturace JHN, CLB1 `JHNICO_PrukazPoskytovatel`, jhn-apps `prukaz-overeni`; zdroj DialogusPrukaz `poskytovatele/`). Web pošle přihlášení
+  v hlavičce `x-prukaz-prihlaseni` a Karta se jen zeptá agendy (`src/poskytovatel.js`, `KP_PRUKAZ_OVERENI_URL`) – PIN nikdy nevidí, do CLB1
+  nesahá. Spotřeba se pak počítá IČO poskytovatele. `KP_ZPRAVA_KODY` zůstává jen jako dočasná náhrada do zavedení přihlášení na webu.
 - Jednoduchý režim organizace (`A_KP_Nastaveni.REZIM_JEDNODUCHY = '1'`, Správa → Nastavení): jen skrývá obrazovky (centrála: třída `jednoduchy`
   na `<html>`, prvky `jen-plny`), data ani audit se nemění. V něm smí sestra totéž co lékař (`opravneni()`, `sUzivatelem`) a garantem nového
   pacienta je vždy pracoviště přihlášeného uživatele.

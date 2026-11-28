@@ -57,7 +57,7 @@ app.use((req, res, next) => {
   if (!corsPovolen(o, req.path)) return next();
   res.setHeader('Access-Control-Allow-Origin', o);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization, x-prukaz-prihlaseni');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Max-Age', '600');
   res.setHeader('Access-Control-Expose-Headers', 'X-Sha256');   // 0.11.118: Průkaz ověří otisk staženého dokumentu

@@ -19,6 +19,7 @@ import { rozborZpravy } from '../ai.js';
 import { zalozZasilku, vyzvedniZasilku, zrusZasilku, cekaZasilka, ZASILKA_ID_RE } from '../zasilka.js';
 import { platnyKod, zapisUziti } from '../uziti.js';
 import { config } from '../config.js';
+import { overPoskytovatele } from '../poskytovatel.js';
 
 export const zprava = Router();
 const MIME = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -41,18 +42,29 @@ function overKod(req) {
 }
 setInterval(() => { const t = Date.now(); for (const [k, v] of pokusy) if (t - v.od > 3600e3) pokusy.delete(k); }, 600e3).unref();
 
+/* 0.11.150: kdo zprávu čte a odesílá. Poskytovatelé a PINy jsou v databázi fakturace (agenda Průkaz – poskytovatelé): aplikace pošle
+   přihlášení v hlavičce x-prukaz-prihlaseni a ověří ho agenda (src/poskytovatel.js). Dočasně platí i kód lékaře z nastavení serveru
+   (KP_ZPRAVA_KODY – simulace před zavedením agendy). Vrací { ico, nazev } nebo { kod }. */
+async function overPristup(req) {
+  const prihlaseni = req.headers['x-prukaz-prihlaseni'];
+  if (prihlaseni) { const p = await overPoskytovatele(prihlaseni); return { ico: p.ico, nazev: p.nazev }; }
+  return { kod: overKod(req) };
+}
+
 zprava.post('/kod', h(async (req) => { overKod(req); return {}; }));
+/* platí přihlášení poskytovatele? (aplikace se zeptá po načtení) */
+zprava.post('/pristup', h(async (req) => { const kdo = await overPristup(req); return { poskytovatel: kdo.ico ? { ico: kdo.ico, nazev: kdo.nazev } : null }; }));
 
 zprava.post('/rozbor', h(async (req) => {
   const b = req.body || {};
-  const kod = overKod(req);
+  const kdo = await overPristup(req);
   const mime = text(b.mime, 80);
   if (!MIME.includes(mime)) throw chyba('Nahrajte zprávu v PDF nebo fotku zprávy (JPG, PNG)');
   const data = b.data ? Buffer.from(String(b.data), 'base64') : null;
   if (!data || !data.length) throw chyba('Chybí soubor se zprávou');
   if (data.length > 8 * 1024 * 1024) throw chyba('Soubor je větší než 8 MB');
   omez('zprava-rozbor:' + ip(req), 20, 3600e3);
-  omez('zprava-rozbor-kod:' + kod, 60, 3600e3);
+  omez('zprava-rozbor-kdo:' + (kdo.ico || kdo.kod), 60, 3600e3);
   pocitej();
   const t0 = Date.now();
   let z;
@@ -61,7 +73,7 @@ zprava.post('/rozbor', h(async (req) => {
   const r = await rozborZpravy(z.text.slice(0, 60000), { telefony: [], osoby: [] }, { priBlokuLokalne: true });
   const v = r.vysledek || {};
   const sp = r.spotreba || {};
-  const uz = zapisUziti({ kod, bajtu: data.length, ocr: z.ocr, zdroj: r.zdroj, model: r.model, vstup: sp.vstup, vystup: sp.vystup, volani: sp.volani, usd: sp.usd, sekund: Math.round((Date.now() - t0) / 1000) });
+  const uz = zapisUziti({ kod: kdo.kod, ico: kdo.ico, poskytovatel: kdo.nazev, bajtu: data.length, ocr: z.ocr, zdroj: r.zdroj, model: r.model, vstup: sp.vstup, vystup: sp.vystup, volani: sp.volani, usd: sp.usd, sekund: Math.round((Date.now() - t0) / 1000) });
   /* pojistka: kdyby se jméno nebo RČ pacienta dostalo do navržených řádků (rozbor vrací text s obnovenými zástupnými značkami),
      v odpovědi se nahradí „…“ – jméno patří jen do Průkazu, kam si ho pacient napíše sám */
   const id0 = r.identita || {}, rcCisla = String(id0.rc || '').replace(/\D/g, '');
@@ -69,7 +81,7 @@ zprava.post('/rozbor', h(async (req) => {
   const bez = (s) => { let x = String(s); for (const re of hledej) x = x.replace(re, '…'); if (rcCisla.length >= 9) x = x.replace(/\d{6}\s?\/?\s?\d{3,4}/g, (m) => (m.replace(/\D/g, '') === rcCisla ? '…' : m)); return x; };
   const radkyB = (pole) => radky(pole).map(bez);
   // jen anonymní souhrn do logu serveru (bez obsahu a bez identity)
-  console.log(`[zprava] rozbor ${Math.round(data.length / 1024)} kB · ${z.ocr ? 'OCR ' : ''}${Math.round((Date.now() - t0) / 1000)} s · ${r.zdroj}${r.aiBlokovano ? ' (AI blokováno)' : ''} · skryto ${r.pocetNahrad || 0} · kód ${kod} · ${uz.vstup}+${uz.vystup} tokenů · ${uz.kc} Kč · ${ip(req)}`);
+  console.log(`[zprava] rozbor ${Math.round(data.length / 1024)} kB · ${z.ocr ? 'OCR ' : ''}${Math.round((Date.now() - t0) / 1000)} s · ${r.zdroj}${r.aiBlokovano ? ' (AI blokováno)' : ''} · skryto ${r.pocetNahrad || 0} · ${kdo.ico ? 'IČO ' + kdo.ico : 'kód ' + kdo.kod} · ${uz.vstup}+${uz.vystup} tokenů · ${uz.kc} Kč · ${ip(req)}`);
   // identita (jméno, RČ, adresa…) se nevrací – aplikace ani Průkaz ji nedostanou
   return { vysledek: { dg: radkyB(v.dg), alergie: radkyB(String(v.alergie || '').split(/[;\n]/)), medikace: radkyB(v.medikace), opioidy: radkyB(v.opioidy), parenteralni: radkyB(v.parenteralni), sos: radkyB(v.sos), chybi: radkyB(v.chybi) },
     zdroj: r.zdroj, pocetNahrad: r.pocetNahrad || 0, ocr: !!z.ocr };
@@ -79,7 +91,7 @@ zprava.post('/zasilka', h(async (req) => {
   omez('zprava-zasilka:' + ip(req), 40, 3600e3);
   /* 0.11.149: zásilku smí vytvořit jen držitel kódu lékaře – údaje před odesláním zkontroloval, proto je Průkaz uloží jako
      ověřené lékařem. Příznak drží server (ne zašifrovaný obsah), takže ho nejde podvrhnout bez kódu. */
-  overKod(req);
+  await overPristup(req);
   return zalozZasilku({ id: id(req.body), sifra: (req.body || {}).sifra, lekar: true });
 }));
 zprava.post('/zasilka/stav', h(async (req) => ({ ceka: cekaZasilka(id(req.body)) })));
