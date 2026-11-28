@@ -32,10 +32,28 @@ $SSH "$VPS" "mkdir -p $DIR"
 CHRAN=()
 [ -f public/android/kartapacienta.apk ] || CHRAN=(--exclude 'public/android/*.apk')
 echo "2/3 Kopíruji kód na server…"
-rsync -az --delete -e "$SSH" --exclude node_modules --exclude .git --exclude .DS_Store --exclude .env \
+# data/zprava = spotřeba aplikace Zpráva do Průkazu (podklad pro fakturaci) – vzniká jen na serveru, --delete ji nesmí smazat
+rsync -az --delete -e "$SSH" --exclude node_modules --exclude .git --exclude .DS_Store --exclude .env --exclude 'data/zprava' \
   --exclude 'android/app/build' --exclude 'android/build' --exclude 'android/.gradle' --exclude 'android/app/release' \
   "${CHRAN[@]}" ./ "$VPS:$DIR/"
 [ ${#CHRAN[@]} -eq 0 ] || echo "   (aplikace pro QR kód public/android/kartapacienta.apk na tomto Macu není – na serveru zůstává ta stávající)"
+# Zpráva do Průkazu (0.11.149): kódy lékařů jsou jen v .env na serveru (do gitu nepatří). Když tam ještě nejsou, zeptat se na ně tady.
+# Změna později: KODY_ZPRAVA="11112222 33334444" ./deploy/vps-deploy.sh  (přepíše seznam), nebo ruční úprava .env na serveru.
+if [ -n "${KODY_ZPRAVA:-}" ] || ! $SSH "$VPS" "grep -q '^KP_ZPRAVA_KODY=' $DIR/.env 2>/dev/null"; then
+  KODY="${KODY_ZPRAVA:-}"
+  if [ -z "$KODY" ] && [ -t 0 ]; then
+    echo "Zpráva do Průkazu: zadejte 8místné kódy lékařů oddělené mezerou (Enter = zatím žádné, čtení zpráv zůstane vypnuté):"
+    read -r KODY || KODY=""
+  fi
+  KODY="$(printf '%s' "$KODY" | tr -cs '0-9' ' ' | sed -E 's/^ +| +$//g')"
+  if [ -n "$KODY" ]; then
+    for K in $KODY; do [ ${#K} -eq 8 ] || { echo "Kód „$K“ nemá 8 číslic – nic jsem neuložil, spusťte nasazení znovu." >&2; exit 1; }; done
+    $SSH "$VPS" "touch $DIR/.env && chmod 600 $DIR/.env && sed -i '/^KP_ZPRAVA_KODY=/d' $DIR/.env && printf 'KP_ZPRAVA_KODY=%s\n' '$KODY' >> $DIR/.env"
+    echo "   kódy lékařů uloženy na serveru (počet: $(printf '%s\n' $KODY | wc -l | tr -d ' '))"
+  else
+    echo "   kódy lékařů nezadány – Zpráva do Průkazu zatím zprávy číst nebude"
+  fi
+fi
 echo "3/3 Instaluji balíčky, aktualizuji databázi a restartuji aplikaci na serveru (1–2 minuty)…"
 
 $SSH "$VPS" bash -s <<EOF

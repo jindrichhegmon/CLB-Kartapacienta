@@ -20,6 +20,9 @@
   a bez vazby na Kartu pacienta**, jen analyzátor zprávy a posílač do Průkazu. API `/api/z/*` (`src/routes/zprava.js`): rozbor zprávy
   přes `rozborZpravy()` (identita se nevrací), šifra jen v paměti (`src/zasilka.js`, 30 min, jednou), žádný tenant, nic do DB. Kód (12 znaků)
   → HKDF → číslo zásilky + klíč AES-GCM v prohlížeči i v Průkazu; na server nikdy kód ani jméno. CORS `KP_ZPRAVA_ORIGINY` (`src/cors.js`).
+  Od 0.11.149 je rozbor zpoplatněný: jen s 8místným **kódem lékaře** (`KP_ZPRAVA_KODY` jen v `.env` na serveru – kódy nikdy do gitu; ptá se na ně `deploy/vps-deploy.sh`) a každý rozbor se zapíše do
+  spotřeby `data/zprava/uziti.jsonl` (`src/uziti.js` – kód, tokeny, cena; nikdy obsah ani identita; soubor se jen doplňuje a při nasazení
+  se nemaže). Přehled `GET /api/admin/zprava-uziti` (správa tenantů).
 - Jednoduchý režim organizace (`A_KP_Nastaveni.REZIM_JEDNODUCHY = '1'`, Správa → Nastavení): jen skrývá obrazovky (centrála: třída `jednoduchy`
   na `<html>`, prvky `jen-plny`), data ani audit se nemění. V něm smí sestra totéž co lékař (`opravneni()`, `sUzivatelem`) a garantem nového
   pacienta je vždy pracoviště přihlášeného uživatele.

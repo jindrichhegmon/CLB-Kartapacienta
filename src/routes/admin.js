@@ -15,6 +15,7 @@ import { vTenantu } from '../db.js';
 import { h, chyba, omez, omezReset, ip, bearer, text } from '../http.js';
 import { podepis, overSession, hashHeslo, generujHeslo, zasifruj, desifruj } from '../crypto.js';
 import { TYPY_POSKYTOVATELE, audit } from '../kp.js';
+import { nactiUziti, souhrnUziti } from '../uziti.js';
 
 export const admin = Router();
 
@@ -61,6 +62,13 @@ export function navrhniIdTenanta(ico, nazev) {
 }
 
 /* ---------- seznam tenantů ---------- */
+/* 0.11.149: Zpráva do Průkazu – spotřeba po kódech lékařů a měsících (podklad pro fakturaci) a posledních 30 rozborů */
+admin.get('/zprava-uziti', h(async (req) => {
+  vyzadujAdmina(req);
+  const z = nactiUziti();
+  return { ...souhrnUziti(z), posledni: z.slice(-30).reverse(), kody: config.zpravaKody, cenik: { model: config.ai.model, vstup: config.ai.cenaVstup, vystup: config.ai.cenaVystup, kurzUsd: config.ai.kurzUsd } };
+}));
+
 admin.get('/tenanti', h(async (req) => {
   vyzadujAdmina(req);
   const tenanti = await vTenantu('*', (q) => q.all(`

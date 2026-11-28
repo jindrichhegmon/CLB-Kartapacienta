@@ -5,3 +5,6 @@ node_modules
 
 # APK pro nastavení telefonů QR kódem (nahrává se na VPS při nasazení, do gitu ne)
 public/android/*.apk
+
+# spotřeba aplikace Zpráva do Průkazu (vzniká na serveru, do gitu ne)
+data/zprava/

@@ -43,6 +43,9 @@
   .drop{display:block;border:2px dashed #a9c2dd;border-radius:14px;padding:26px 16px;text-align:center;background:#f7fbff;cursor:pointer}
   .drop.nad{background:#e6f0fb;border-color:var(--accent)}
   .drop b{font-size:17px}
+  .kod-radek{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .kod-radek input#kodLekare{width:190px;font:700 22px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em}
+  .stitek.spatne{background:#fbe9e7;color:#8e2a1f}
   .kod{font:700 clamp(28px,7vw,44px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--ink);margin:14px 0 4px;user-select:all}
   .stitek{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;background:#e3eefc;color:#1d4f8a}
   .stitek.ok{background:#e6f4ec;color:#145c34}
@@ -69,7 +72,13 @@
 <main>
   <!-- 1. ZPRÁVA -->
   <section class="panel" id="pZprava">
-    <h2><span class="n">1</span>Nahrajte zprávu</h2>
+    <h2><span class="n">1</span>Zadejte kód lékaře a nahrajte zprávu</h2>
+    <div class="kod-radek">
+      <div class="field" style="margin:0"><label for="kodLekare">Kód lékaře (8 číslic)</label><input id="kodLekare" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="1234 5678" spellcheck="false"></div>
+      <span id="kodStav" class="stitek" hidden></span>
+      <label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="kodPamatuj" style="width:18px;height:18px"> Zapamatovat kód v tomto prohlížeči</label>
+    </div>
+    <p class="muted" style="margin:6px 0 12px">Čtení a rozbor zprávy je placená služba – počítá se kódu lékaře, který ji zadal. Kód jste dostali od provozovatele.</p>
     <label class="drop" id="drop" for="soubor">
       <b>📄 Vyberte nebo sem přetáhněte zprávu</b><br>
       <span class="muted">PDF (i naskenované nebo „vytištěné do PDF“) nebo fotka zprávy · do 8 MB</span>
@@ -77,7 +86,7 @@
     </label>
     <div id="cteni" class="banner" hidden><span class="tocka"></span><span id="cteniT">Čtu a rozebírám zprávu… obvykle 10–30 sekund</span></div>
     <div id="zChyba" class="banner crit" hidden></div>
-    <p class="muted" style="margin-bottom:0">Bez přihlášení. Umělá inteligence dostane jen text zprávy <b>bez jména, rodného čísla, adresy a telefonů</b> – ty server ze zprávy předem odstraní. Jméno se do Průkazu nepřenáší – pacient ho má ve svém Průkazu sám. Nic se neukládá.</p>
+    <p class="muted" style="margin-bottom:0">Umělá inteligence dostane jen text zprávy <b>bez jména, rodného čísla, adresy a telefonů</b> – ty server ze zprávy předem odstraní. Jméno se do Průkazu nepřenáší – pacient ho má ve svém Průkazu sám. Nic se neukládá.</p>
   </section>
 
   <!-- 2. KONTROLA -->
@@ -92,8 +101,9 @@
     <div class="field"><label for="kDg">Diagnózy – každá na samostatném řádku</label><textarea id="kDg"></textarea></div>
     <div class="field"><label for="kLeky">Léky – každý na samostatném řádku (název a síla – dávkování)</label><textarea id="kLeky" style="min-height:140px"></textarea></div>
     <div class="field"><label for="kAlergie">Alergie – každá na samostatném řádku</label><textarea id="kAlergie" style="min-height:60px"></textarea></div>
+    <div class="note" style="margin:8px 0">Údaje odesíláte jako lékař (svým kódem lékaře) – pacientovi se v Průkazu uloží jako <b>ověřené lékařem</b>. Zkontrolujte je proto a opravte, co nesedí.</div>
     <label class="row" style="gap:8px;margin:6px 0 2px"><input type="checkbox" id="kPriloha" checked style="width:20px;height:20px"> <span>Přiložit i samotnou zprávu (<span id="kSoubor"></span>) – pacient ji bude mít v Průkazu v Dokumentech</span></label>
-    <div class="row" style="margin-top:12px"><button class="btn pru big" id="kOdeslat" type="button">Vytvořit kód pro Průkaz</button><button class="btn" id="kZpet" type="button">Jiná zpráva</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn pru big" id="kOdeslat" type="button">Potvrzuji údaje a vytvořit kód pro Průkaz</button><button class="btn" id="kZpet" type="button">Jiná zpráva</button></div>
     <div id="kChyba" class="banner crit" hidden></div>
   </section>
 
@@ -117,7 +127,7 @@
     </div>
   </section>
 </main>
-<footer>Zpráva do Průkazu vznikla díky Centrum pro léčbu bolesti a paliativní medicínu s.r.o. (<a href="https://www.centrumlb.cz" target="_blank" rel="noopener noreferrer">www.centrumlb.cz</a>) a Dialogus z.ú. (<a href="https://www.dialogus.cz" target="_blank" rel="noopener noreferrer">www.dialogus.cz</a>) · Bez přihlášení, nic se neukládá – ani v prohlížeči, ani na serveru (zašifrovaná zpráva nejvýš 30 minut do převzetí).</footer>
+<footer>Zpráva do Průkazu vznikla díky Centrum pro léčbu bolesti a paliativní medicínu s.r.o. (<a href="https://www.centrumlb.cz" target="_blank" rel="noopener noreferrer">www.centrumlb.cz</a>) a Dialogus z.ú. (<a href="https://www.dialogus.cz" target="_blank" rel="noopener noreferrer">www.dialogus.cz</a>) · Zprávy se neukládají – ani v prohlížeči, ani na serveru (zašifrovaná zpráva nejvýš 30 minut do převzetí). Server si zapisuje jen počet rozborů a jejich cenu ke kódu lékaře.</footer>
 <script src="qrcode.js"></script>
 <script>
 const API = 'https://kartapacienta.95-216-201-2.sslip.io';
@@ -125,6 +135,7 @@ const PRUKAZ = 'https://dialogusprukaz.netlify.app/prukaz/';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = { soubor: null, rozbor: null, zasilka: null, odkaz: '', hlidac: null };
+const pamet = { get: () => { try { return localStorage.getItem('zp_kod') || ''; } catch { return ''; } }, set: (v) => { try { v ? localStorage.setItem('zp_kod', v) : localStorage.removeItem('zp_kod'); } catch { /* */ } } };
 
 /* ---------- API (bez přihlášení) ---------- */
 async function api(cesta, telo) {
@@ -154,6 +165,20 @@ async function klice(kod) {
   return { id, klic };
 }
 
+/* ---------- kód lékaře (8 číslic) – rozbor zprávy je zpoplatněný a počítá se kódu ---------- */
+const kodLekare = () => $('kodLekare').value.replace(/\D/g, '').slice(0, 8);
+function kodStav(text, druh) { const s = $('kodStav'); s.hidden = !text; s.textContent = text || ''; s.className = 'stitek' + (druh ? ' ' + druh : ''); }
+let kodOvereny = '';
+async function overKod() {
+  const k = kodLekare();
+  if (k.length !== 8) { kodOvereny = ''; kodStav(''); return false; }
+  if (k === kodOvereny) return true;
+  try { await api('/api/z/kod', { kod: k }); kodOvereny = k; kodStav('✓ kód platí', 'ok'); $('zChyba').hidden = true; if ($('kodPamatuj').checked) pamet.set(k); return true; }
+  catch (e) { kodOvereny = ''; kodStav(e.message, 'spatne'); return false; }
+}
+$('kodLekare').addEventListener('input', () => { const k = kodLekare(); $('kodLekare').value = k.length > 4 ? k.slice(0, 4) + ' ' + k.slice(4) : k; if (k.length === 8) overKod(); else { kodOvereny = ''; kodStav(''); } });
+$('kodPamatuj').addEventListener('change', () => pamet.set($('kodPamatuj').checked && kodOvereny ? kodOvereny : ''));
+
 /* ---------- 1. zpráva → rozbor na serveru ---------- */
 const naBase64 = (blob) => new Promise((ok, chyba) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => chyba(fr.error); fr.readAsDataURL(blob); });
 async function zmensiFotku(f) {   // fotka z mobilu má 3–8 MB – pro čtení stačí 2000 px
@@ -170,6 +195,8 @@ async function zmensiFotku(f) {   // fotka z mobilu má 3–8 MB – pro čtení
 async function nactiSoubor(f) {
   $('zChyba').hidden = true;
   if (!f) return;
+  if (kodLekare().length !== 8) { $('zChyba').hidden = false; $('zChyba').textContent = 'Nejdřív zadejte svůj 8místný kód lékaře.'; $('kodLekare').focus(); return; }
+  if (!(await overKod())) { $('zChyba').hidden = false; $('zChyba').textContent = $('kodStav').textContent || 'Kód lékaře neplatí.'; $('kodLekare').focus(); return; }
   let typ = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : '');
   if (!['application/pdf', 'image/jpeg', 'image/png'].includes(typ)) { $('zChyba').hidden = false; $('zChyba').textContent = 'Nahrajte zprávu v PDF nebo fotku (JPG, PNG).'; return; }
   if (typ !== 'application/pdf') { f = await zmensiFotku(f); typ = f.type; }
@@ -178,7 +205,7 @@ async function nactiSoubor(f) {
   const t0 = Date.now(), tik = setInterval(() => { $('cteniT').textContent = `Čtu a rozebírám zprávu… ${Math.round((Date.now() - t0) / 1000)} s (obvykle 10–30 s)`; }, 1000);
   try {
     const data = await naBase64(f);
-    const r = await api('/api/z/rozbor', { mime: typ, nazev: f.name || 'zpráva', data });
+    const r = await api('/api/z/rozbor', { kod: kodLekare(), mime: typ, nazev: 'zprava', data });   // název souboru se neposílá (může v něm být jméno)
     S.soubor = { nazev: f.name || 'zprava', typ, velikost: f.size, blob: f };
     S.rozbor = r;
     vyplnKontrolu(r);
@@ -244,7 +271,7 @@ $('kOdeslat').onclick = async () => {
   try {
     const kod = novyKod(), k = await klice(kod);
     const sifra = await zasifruj(k.klic, json, priloha ? S.soubor.blob : null);
-    const r = await api('/api/z/zasilka', { id: k.id, sifra });
+    const r = await api('/api/z/zasilka', { kod: kodLekare(), id: k.id, sifra });
     S.zasilka = { id: k.id, platnostDo: new Date(r.platnostDo).getTime() };
     S.odkaz = `${PRUKAZ}#zprava=${kod}`;
     $('kodText').textContent = hezkyKod(kod);
@@ -291,6 +318,7 @@ $('qKopie').onclick = async () => {
 window.addEventListener('beforeunload', () => zrusitZasilku());
 
 /* ---------- start ---------- */
+{ const k = pamet.get(); if (/^\d{8}$/.test(k)) { $('kodLekare').value = k.slice(0, 4) + ' ' + k.slice(4); $('kodPamatuj').checked = true; overKod(); } }
 ukaz();
 </script>
 </body>
