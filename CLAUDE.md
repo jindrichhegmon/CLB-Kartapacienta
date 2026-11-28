@@ -31,6 +31,9 @@
   Od 0.11.151 se každý rozbor přihlášeného poskytovatele ohlásí agendě (`src/hlaseni.js`, akce `rozbor`, token `KP_PRUKAZ_OVERENI_TOKEN`
   doplní `DialogusPrukaz/poskytovatele/nasadit.sh`): jen čísla ze spotřeby (čas, kB, OCR, zdroj, model, tokeny, cena, doba, IP lékaře) –
   nikdy obsah ani pacient. Fakturace JHN je ukazuje v agendě (Přihlášení a rozbory). Hlášení běží na pozadí a rozbor nezastaví.
+  Od 0.11.152 (pokyn vlastníka) se poskytovateli počítá i každá zpráva **odeslaná do Průkazu a převzatá pacientem** (`data/zprava/zasilky.jsonl`,
+  agendě akce `zasilka`): jen náhodné číslo zásilky serveru, čas odeslání, velikost a čas převzetí. O pacientovi ani jeho telefonu nikdy nic –
+  žádná IP telefonu, žádný kód zprávy ani číslo zásilky z kódu. Počet jedinečných Průkazů se nepočítá (telefon o sobě nic neposílá).
 - Jednoduchý režim organizace (`A_KP_Nastaveni.REZIM_JEDNODUCHY = '1'`, Správa → Nastavení): jen skrývá obrazovky (centrála: třída `jednoduchy`
   na `<html>`, prvky `jen-plny`), data ani audit se nemění. V něm smí sestra totéž co lékař (`opravneni()`, `sUzivatelem`) a garantem nového
   pacienta je vždy pracoviště přihlášeného uživatele.

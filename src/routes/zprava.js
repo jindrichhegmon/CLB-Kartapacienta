@@ -8,19 +8,23 @@
  *                         jen s kódem lékaře → zásilka nese příznak lekar (Průkaz údaje uloží jako ověřené lékařem)
  *   POST /zasilka/stav    { id } → { ceka }
  *   POST /zasilka/zrusit  { id }
- *   POST /vyzvednout      { id } → { sifra, lekar }                  Průkaz pacienta – jednou, pak se zásilka smaže
+ *   POST /vyzvednout      { id } → { sifra, lekar }                  Průkaz pacienta – jednou, pak se zásilka smaže; převzetí se započítá
+ *                         poskytovateli, který zprávu odeslal (jen počet)
  * Proti zneužití: kód lékaře, limity na IP (i na hádání kódu) a denní strop rozborů pro celý server. Každý rozbor se zapíše
  * do spotřeby (src/uziti.js – kód, tokeny, cena; bez obsahu a identity) – podklad pro fakturaci.
+ * 0.11.152: počítá se i každá zpráva odeslaná do Průkazu a zda si ji pacient převzal (na poskytovatele; data/zprava/zasilky.jsonl
+ * a agenda ve Fakturaci JHN). Jen čas, velikost a poskytovatel – o pacientovi ani jeho telefonu se nezapisuje nic (ani IP).
  */
 import { Router } from 'express';
+import { randomBytes } from 'node:crypto';
 import { h, chyba, omez, ip, text } from '../http.js';
 import { textZeZpravy } from '../pdftext.js';
 import { rozborZpravy } from '../ai.js';
 import { zalozZasilku, vyzvedniZasilku, zrusZasilku, cekaZasilka, ZASILKA_ID_RE } from '../zasilka.js';
-import { platnyKod, zapisUziti } from '../uziti.js';
+import { platnyKod, zapisUziti, zapisZasilku } from '../uziti.js';
 import { config } from '../config.js';
 import { overPoskytovatele } from '../poskytovatel.js';
-import { nahlasRozbor } from '../hlaseni.js';
+import { nahlasRozbor, nahlasZasilku } from '../hlaseni.js';
 
 export const zprava = Router();
 const MIME = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -94,8 +98,15 @@ zprava.post('/zasilka', h(async (req) => {
   omez('zprava-zasilka:' + ip(req), 40, 3600e3);
   /* 0.11.149: zásilku smí vytvořit jen držitel kódu lékaře – údaje před odesláním zkontroloval, proto je Průkaz uloží jako
      ověřené lékařem. Příznak drží server (ne zašifrovaný obsah), takže ho nejde podvrhnout bez kódu. */
-  await overPristup(req);
-  return zalozZasilku({ id: id(req.body), sifra: (req.body || {}).sifra, lekar: true });
+  const kdo = await overPristup(req);
+  const sifra = (req.body || {}).sifra;
+  /* 0.11.152: kdo zprávu odeslal a její náhodné číslo (ne kód zprávy) – jen pro počet odeslaných a převzatých zpráv na poskytovatele */
+  const puvod = { zid: randomBytes(16).toString('hex'), odeslano: new Date().toISOString(), kod: kdo.kod || '', ico: kdo.ico || '', poskytovatel: kdo.nazev || '',
+    kB: Math.round((typeof sifra === 'string' ? sifra.length : 0) * 3 / 4 / 1024), prihlaseni: kdo.ico ? String(req.headers['x-prukaz-prihlaseni'] || '') : '' };
+  const v = zalozZasilku({ id: id(req.body), sifra, lekar: true, puvod });
+  zapisZasilku('odeslano', puvod, puvod.odeslano);
+  nahlasZasilku(puvod).catch(() => {});
+  return v;
 }));
 zprava.post('/zasilka/stav', h(async (req) => ({ ceka: cekaZasilka(id(req.body)) })));
 zprava.post('/zasilka/zrusit', h(async (req) => { zrusZasilku(id(req.body)); return {}; }));
@@ -104,5 +115,7 @@ zprava.post('/vyzvednout', h(async (req) => {
   omez('zprava-vyzvednout:' + ip(req), 30, 3600e3);
   const z = vyzvedniZasilku(id(req.body));
   if (!z) throw chyba('Zpráva už není k dispozici – kód platí 30 minut a jen jednou. Požádejte o nový.', 404);
+  /* 0.11.152: převzetí se započítá poskytovateli, který zprávu odeslal – o telefonu, který si ji vzal, se nezapisuje nic (ani IP) */
+  if (z.puvod) { const prevzato = new Date().toISOString(); zapisZasilku('prevzato', z.puvod, prevzato); nahlasZasilku(z.puvod, prevzato).catch(() => {}); }
   return { sifra: z.sifra, lekar: !!z.lekar };
 }));

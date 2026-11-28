@@ -84,7 +84,8 @@ async function renderSeznam() {
   document.querySelectorAll('tr[data-id]').forEach((r) => (r.onclick = () => detail(S.tenanti.find((t) => t.id === r.dataset.id))));
 }
 
-/* 0.11.149: Zpráva do Průkazu – kolik stojí rozbory zpráv (po kódech lékařů a měsících); podklad pro fakturaci */
+/* 0.11.149: Zpráva do Průkazu – kolik stojí rozbory zpráv (po kódech lékařů a měsících); podklad pro fakturaci.
+   0.11.152: a kolik zpráv bylo odesláno do Průkazu a kolik si jich pacienti převzali */
 async function zpravaUziti() {
   const box = $('zpravaUziti'); if (!box) return;
   let d; try { d = await A('/zprava-uziti'); } catch (e) { box.innerHTML = `<div class="banner crit">Spotřebu Zprávy do Průkazu se nepodařilo načíst: ${esc(e.message)}</div>`; return; }
@@ -92,16 +93,18 @@ async function zpravaUziti() {
   const c = d.celkem;
   box.innerHTML = `<div class="panel"><div class="panel-h"><h2>Zpráva do Průkazu – náklady na rozbor zpráv</h2></div>
     <div style="padding:12px 14px">
-      <p class="muted" style="margin:0 0 8px;font-size:13px">Každý rozbor zprávy se počítá poskytovateli, který je přihlášený (IČO z agendy Průkaz – poskytovatelé ve Fakturaci), případně kódu lékaře. Cena = tokeny AI × ceník (${esc(d.cenik.model)}: vstup ${d.cenik.vstup} USD, výstup ${d.cenik.vystup} USD za milion tokenů) × kurz ${d.cenik.kurzUsd} Kč/USD. Čtení skenu (OCR) běží na našem serveru a nic nestojí. Platné kódy: <span class="mono">${d.kody.map(esc).join(', ') || '—'}</span>.</p>
+      <p class="muted" style="margin:0 0 8px;font-size:13px">Každý rozbor zprávy se počítá poskytovateli, který je přihlášený (IČO z agendy Průkaz – poskytovatelé ve Fakturaci), případně kódu lékaře. Cena = tokeny AI × ceník (${esc(d.cenik.model)}: vstup ${d.cenik.vstup} USD, výstup ${d.cenik.vystup} USD za milion tokenů) × kurz ${d.cenik.kurzUsd} Kč/USD. Čtení skenu (OCR) běží na našem serveru a nic nestojí. Odesláno / převzato = zprávy odeslané s kódem do Průkazu pacienta a z nich ty, které si pacient opravdu stáhl (jen počet – o pacientovi ani telefonu se nic neeviduje). Platné kódy: <span class="mono">${d.kody.map(esc).join(', ') || '—'}</span>.</p>
       <div class="stats">
         <div class="panel stat"><span class="muted">Rozborů celkem</span><b>${c.rozboru}</b></div>
         <div class="panel stat"><span class="muted">Z toho přes AI</span><b>${c.sAi}</b></div>
         <div class="panel stat"><span class="muted">Náklady celkem</span><b>${kc(c.kc)}</b></div>
         <div class="panel stat"><span class="muted">Průměr na rozbor s AI</span><b>${kc(c.prumerKc)}</b></div>
+        <div class="panel stat"><span class="muted">Zpráv odesláno do Průkazu</span><b>${c.odeslano || 0}</b></div>
+        <div class="panel stat"><span class="muted">Z toho převzato pacientem</span><b>${c.prevzato || 0}</b></div>
       </div>
     </div>
-    ${d.radky.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Měsíc</th><th>Poskytovatel / kód</th><th>Rozborů</th><th>Přes AI</th><th>Tokeny vstup</th><th>Tokeny výstup</th><th>Náklady</th><th>Průměr / rozbor</th></tr></thead><tbody>
-      ${d.radky.map((r) => `<tr><td>${esc(r.mesic)}</td><td><span class="mono">${esc(r.kod)}</span>${r.poskytovatel ? `<div class="lbl">${esc(r.poskytovatel)}</div>` : ''}</td><td>${r.rozboru}</td><td>${r.sAi}</td><td>${r.vstup.toLocaleString('cs-CZ')}</td><td>${r.vystup.toLocaleString('cs-CZ')}</td><td><b>${kc(r.kc)}</b></td><td>${kc(r.prumerKc)}</td></tr>`).join('')}
+    ${d.radky.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Měsíc</th><th>Poskytovatel / kód</th><th>Rozborů</th><th>Přes AI</th><th>Tokeny vstup</th><th>Tokeny výstup</th><th>Náklady</th><th>Průměr / rozbor</th><th>Odesláno do Průkazu</th><th>Převzato</th></tr></thead><tbody>
+      ${d.radky.map((r) => `<tr><td>${esc(r.mesic)}</td><td><span class="mono">${esc(r.kod)}</span>${r.poskytovatel ? `<div class="lbl">${esc(r.poskytovatel)}</div>` : ''}</td><td>${r.rozboru}</td><td>${r.sAi}</td><td>${r.vstup.toLocaleString('cs-CZ')}</td><td>${r.vystup.toLocaleString('cs-CZ')}</td><td><b>${kc(r.kc)}</b></td><td>${kc(r.prumerKc)}</td><td>${r.odeslano || 0}</td><td><b>${r.prevzato || 0}</b></td></tr>`).join('')}
     </tbody></table></div>` : '<div class="note" style="margin:0 14px 14px">Zatím žádný rozbor.</div>'}
     ${d.posledni.length ? `<details style="padding:0 14px 14px"><summary class="muted" style="cursor:pointer">Posledních ${d.posledni.length} rozborů</summary><div class="tblwrap"><table class="tbl"><thead><tr><th>Čas</th><th>Kód</th><th>Soubor</th><th>Rozbor</th><th>Tokeny</th><th>Cena</th><th>Trvání</th></tr></thead><tbody>
       ${d.posledni.map((r) => `<tr><td class="mono" style="font-size:12px">${esc(new Date(r.cas).toLocaleString('cs-CZ'))}</td><td class="mono">${esc(r.ico ? 'IČO ' + r.ico : r.kod)}</td><td>${r.kB} kB${r.ocr ? ' · sken (OCR)' : ''}</td><td>${r.zdroj === 'ai' ? 'AI' : 'bez AI'}</td><td>${r.vstup} + ${r.vystup}</td><td>${kc(r.kc)}</td><td>${r.sekund} s</td></tr>`).join('')}

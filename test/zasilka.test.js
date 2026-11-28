@@ -139,7 +139,7 @@ test('poskytovatel z databáze fakturace (0.11.150): přihlášení ověří age
     const pdf = fs.readFileSync(new URL('./zprava-medistar-ukazka.pdf', import.meta.url)).toString('base64');
     assert.deepEqual((await post('/pristup', {}, 'aaa.bbb')).d.poskytovatel, { ico: '12345678', nazev: 'Nemocnice Ukázka' });
     assert.equal((await post('/rozbor', { mime: 'application/pdf', data: pdf }, 'neplatny.token')).status, 401);
-    fs.rmSync(path.join(DATA, 'uziti.jsonl'), { force: true });
+    fs.rmSync(path.join(DATA, 'uziti.jsonl'), { force: true }); fs.rmSync(path.join(DATA, 'zasilky.jsonl'), { force: true });   // zásilky z předchozích zkoušek
     const r = await post('/rozbor', { mime: 'application/pdf', data: pdf }, 'aaa.bbb');
     assert.equal(r.status, 200, JSON.stringify(r.d));
     const uz = nactiUziti();
@@ -147,6 +147,8 @@ test('poskytovatel z databáze fakturace (0.11.150): přihlášení ověří age
     assert.equal(souhrnUziti().radky[0].kod, 'IČO 12345678'); assert.equal(souhrnUziti().radky[0].poskytovatel, 'Nemocnice Ukázka');
     assert.equal((await post('/zasilka', { id: ID('f'), sifra }, 'aaa.bbb')).status, 200);
     assert.equal((await post('/vyzvednout', { id: ID('f') })).d.lekar, true);
+    const sz = souhrnUziti().radky[0];
+    assert.deepEqual([sz.kod, sz.rozboru, sz.odeslano, sz.prevzato], ['IČO 12345678', 1, 1, 1], '0.11.152: odeslaná a převzatá zpráva se počítá poskytovateli vedle rozborů');
     assert.equal((await post('/zasilka', { id: ID('9'), sifra }, 'neaktivni.x')).status, 403, 'deaktivovaný poskytovatel nic neodešle');
   } finally { srv.close(); }
 });

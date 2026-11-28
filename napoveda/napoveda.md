@@ -757,6 +757,8 @@ Samostatná malá aplikace **Zpráva do Průkazu** – https://zprava-do-prukazu
 
 **Náklady a vyúčtování (provozovatel):** server si ke každému rozboru zapíše IČO a název poskytovatele (nebo kód lékaře), počet tokenů AI a cenu (bez obsahu zprávy a bez jména). Přehled po kódech a měsících je ve správě tenantů (`/tenanti/`) v panelu **Zpráva do Průkazu – náklady na rozbor zpráv**. Cena se počítá z ceníku AI a kurzu v nastavení serveru (`KP_AI_CENA_VSTUP`, `KP_AI_CENA_VYSTUP`, `KP_KURZ_USD`); platné kódy jsou zatím jen v nastavení serveru (`KP_ZPRAVA_KODY` v `.env`, do gitu nepatří) – při nasazení se na ně zeptá `deploy/vps-deploy.sh`, změna `KODY_ZPRAVA="…" ./deploy/vps-deploy.sh`. Po deseti špatných kódech z jedné adresy se zadávání na hodinu zablokuje.
 
+**Odeslané a převzaté zprávy (od 0.11.152):** server počítá i to, kolik zpráv poskytovatel odeslal do Průkazu a kolik si jich pacienti opravdu stáhli – ve stejném panelu (sloupce *Odesláno do Průkazu* a *Převzato*) a ve Fakturaci JHN v agendě Průkaz – poskytovatelé. Zapisuje se jen čas odeslání, velikost a čas převzetí; o pacientovi ani o jeho telefonu se neeviduje nic (ani adresa telefonu). Kolik různých pacientů (Průkazů) zprávy převzalo, se proto zjistit nedá – telefon o sobě nic neposílá.
+
 ## 20. Průkaz pro plán péče – prototyp pacientem řízené karty
 
 Samostatná aplikace na adrese `/prukaz/` podle zadání MUDr. Kabelky (Dialogus, verze 0.1, říjen 2026). Na rozdíl od zapůjčené karty **nemá žádný server ani garanta**: kartu si pacient založí sám, všechno zůstává jen v jeho telefonu, šifrované PINem, a o každém sdílení rozhoduje pacient. Je to prototyp k diskusi, ne součást ostré sítě Karty pacienta.

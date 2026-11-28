@@ -15,7 +15,7 @@ import { vTenantu } from '../db.js';
 import { h, chyba, omez, omezReset, ip, bearer, text } from '../http.js';
 import { podepis, overSession, hashHeslo, generujHeslo, zasifruj, desifruj } from '../crypto.js';
 import { TYPY_POSKYTOVATELE, audit } from '../kp.js';
-import { nactiUziti, souhrnUziti } from '../uziti.js';
+import { nactiUziti, nactiZasilky, souhrnUziti } from '../uziti.js';
 
 export const admin = Router();
 
@@ -66,7 +66,7 @@ export function navrhniIdTenanta(ico, nazev) {
 admin.get('/zprava-uziti', h(async (req) => {
   vyzadujAdmina(req);
   const z = nactiUziti();
-  return { ...souhrnUziti(z), posledni: z.slice(-30).reverse(), kody: config.zpravaKody, cenik: { model: config.ai.model, vstup: config.ai.cenaVstup, vystup: config.ai.cenaVystup, kurzUsd: config.ai.kurzUsd } };
+  return { ...souhrnUziti(z, nactiZasilky()), posledni: z.slice(-30).reverse(), kody: config.zpravaKody, cenik: { model: config.ai.model, vstup: config.ai.cenaVstup, vystup: config.ai.cenaVystup, kurzUsd: config.ai.kurzUsd } };
 }));
 
 admin.get('/tenanti', h(async (req) => {
