@@ -64,7 +64,14 @@ export const config = {
   zpravaKody: env('KP_ZPRAVA_KODY').split(/[\s,;]+/).filter((k) => /^\d{8}$/.test(k)),
   // kam se zapisuje spotřeba (jeden řádek JSON na rozbor); složka data/zprava se při nasazení nemaže (deploy/vps-deploy.sh)
   zpravaData: env('KP_ZPRAVA_DATA', 'data/zprava'),
-  verze: '0.11.149',
+  // 0.11.150: kód lékaře = PIN poskytovatele z agendy „Průkaz – poskytovatelé“ ve Fakturaci JHN (jhn-apps, aplikace prukaz-overeni,
+  // akce kod). Server se ptá agendy se sdíleným tokenem (KP_PRUKAZ_OVERENI_TOKEN = PRUKAZ_OVERENI_TOKEN v /opt/jhn-apps/.env, doplní
+  // deploy skript agendy). Kódy z KP_ZPRAVA_KODY platí dál. Bez tokenu se agendy neptá.
+  prukazOvereni: {
+    url: env('KP_PRUKAZ_OVERENI_URL', 'https://95-216-201-2.sslip.io/api/apps/prukaz-overeni'),
+    token: env('KP_PRUKAZ_OVERENI_TOKEN'),
+  },
+  verze: '0.11.150',
 };
 
 export function zkontrolujKonfiguraci() {

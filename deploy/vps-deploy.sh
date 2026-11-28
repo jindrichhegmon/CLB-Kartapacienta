@@ -39,7 +39,9 @@ rsync -az --delete -e "$SSH" --exclude node_modules --exclude .git --exclude .DS
 [ ${#CHRAN[@]} -eq 0 ] || echo "   (aplikace pro QR kód public/android/kartapacienta.apk na tomto Macu není – na serveru zůstává ta stávající)"
 # Zpráva do Průkazu (0.11.149): kódy lékařů jsou jen v .env na serveru (do gitu nepatří). Když tam ještě nejsou, zeptat se na ně tady.
 # Změna později: KODY_ZPRAVA="11112222 33334444" ./deploy/vps-deploy.sh  (přepíše seznam), nebo ruční úprava .env na serveru.
-if [ -n "${KODY_ZPRAVA:-}" ] || ! $SSH "$VPS" "grep -q '^KP_ZPRAVA_KODY=' $DIR/.env 2>/dev/null"; then
+# 0.11.150: s napojenou agendou poskytovatelů (KP_PRUKAZ_OVERENI_TOKEN, doplní DialogusPrukaz/poskytovatele/nasadit.sh) jsou kódem
+# lékaře PINy poskytovatelů z Fakturace JHN – pak se na kódy neptá.
+if [ -n "${KODY_ZPRAVA:-}" ] || ! $SSH "$VPS" "grep -q '^KP_ZPRAVA_KODY=' $DIR/.env 2>/dev/null || grep -q '^KP_PRUKAZ_OVERENI_TOKEN=.' $DIR/.env 2>/dev/null"; then
   KODY="${KODY_ZPRAVA:-}"
   if [ -z "$KODY" ] && [ -t 0 ]; then
     echo "Zpráva do Průkazu: zadejte 8místné kódy lékařů oddělené mezerou (Enter = zatím žádné, čtení zpráv zůstane vypnuté):"

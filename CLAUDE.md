@@ -23,6 +23,10 @@
   Od 0.11.149 je rozbor zpoplatněný: jen s 8místným **kódem lékaře** (`KP_ZPRAVA_KODY` jen v `.env` na serveru – kódy nikdy do gitu; ptá se na ně `deploy/vps-deploy.sh`) a každý rozbor se zapíše do
   spotřeby `data/zprava/uziti.jsonl` (`src/uziti.js` – kód, tokeny, cena; nikdy obsah ani identita; soubor se jen doplňuje a při nasazení
   se nemaže). Přehled `GET /api/admin/zprava-uziti` (správa tenantů).
+  Od 0.11.150 (pokyn vlastníka) je kódem lékaře i **PIN poskytovatele** z agendy „Průkaz – poskytovatelé“ ve Fakturaci JHN
+  (repozitář DialogusPrukaz `poskytovatele/`, jhn-apps `prukaz-overeni`, akce `kod`): `overKodLekare()` v `src/uziti.js` se ptá agendy
+  se sdíleným tokenem `KP_PRUKAZ_OVERENI_TOKEN` (doplní `DialogusPrukaz/poskytovatele/nasadit.sh`), odpověď drží 5 min; neaktivní
+  poskytovatel = kód neplatí. PIN poskytovatele nikdy do spotřeby ani logu – zapisuje se jen IČO. Kódy z `KP_ZPRAVA_KODY` platí dál.
 - Jednoduchý režim organizace (`A_KP_Nastaveni.REZIM_JEDNODUCHY = '1'`, Správa → Nastavení): jen skrývá obrazovky (centrála: třída `jednoduchy`
   na `<html>`, prvky `jen-plny`), data ani audit se nemění. V něm smí sestra totéž co lékař (`opravneni()`, `sUzivatelem`) a garantem nového
   pacienta je vždy pracoviště přihlášeného uživatele.

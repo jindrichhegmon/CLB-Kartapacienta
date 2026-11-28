@@ -9,6 +9,8 @@
  *   POST /zasilka/stav    { id } → { ceka }
  *   POST /zasilka/zrusit  { id }
  *   POST /vyzvednout      { id } → { sifra, lekar }                  Průkaz pacienta – jednou, pak se zásilka smaže
+ * Kód lékaře (0.11.150): seznam KP_ZPRAVA_KODY nebo PIN poskytovatele z agendy „Průkaz – poskytovatelé“ (Fakturace JHN, jhn-apps
+ * prukaz-overeni) – neaktivní poskytovatel = kód neplatí. PIN poskytovatele se do spotřeby ani logu nezapisuje, jen IČO.
  * Proti zneužití: kód lékaře, limity na IP (i na hádání kódu) a denní strop rozborů pro celý server. Každý rozbor se zapíše
  * do spotřeby (src/uziti.js – kód, tokeny, cena; bez obsahu a identity) – podklad pro fakturaci.
  */
@@ -17,7 +19,7 @@ import { h, chyba, omez, ip, text } from '../http.js';
 import { textZeZpravy } from '../pdftext.js';
 import { rozborZpravy } from '../ai.js';
 import { zalozZasilku, vyzvedniZasilku, zrusZasilku, cekaZasilka, ZASILKA_ID_RE } from '../zasilka.js';
-import { platnyKod, zapisUziti } from '../uziti.js';
+import { overKodLekare, kodyZapnute, zapisUziti } from '../uziti.js';
 import { config } from '../config.js';
 
 export const zprava = Router();
@@ -30,22 +32,23 @@ const radky = (v) => (Array.isArray(v) ? v : String(v || '').split(/\r?\n/)).map
 
 /* kód lékaře: 8 číslic; špatné pokusy se počítají na IP (hádání 8místného kódu) */
 const pokusy = new Map();   // ip → { n, od }
-function overKod(req) {
+async function overKod(req) {
   const kod = String((req.body || {}).kod || '').replace(/\s/g, ''), adresa = ip(req), ted = Date.now();
   const p = pokusy.get(adresa);
   if (p && ted - p.od > 3600e3) pokusy.delete(adresa);
   if ((pokusy.get(adresa) || { n: 0 }).n >= 10) throw chyba('Příliš mnoho pokusů se špatným kódem – zkuste to prosím za hodinu', 429);
-  if (!config.zpravaKody.length) throw chyba('Čtení zpráv zatím není zapnuté – provozovatel nenastavil kódy lékařů', 503);
-  if (!platnyKod(kod)) { const x = pokusy.get(adresa) || { n: 0, od: ted }; x.n++; pokusy.set(adresa, x); throw chyba(/^\d{8}$/.test(kod) ? 'Tento kód lékaře neplatí' : 'Zadejte svůj 8místný kód lékaře', 403); }
-  return kod;
+  if (!kodyZapnute()) throw chyba('Čtení zpráv zatím není zapnuté – provozovatel nenastavil kódy lékařů', 503);
+  const v = await overKodLekare(kod);
+  if (!v.platny) { const x = pokusy.get(adresa) || { n: 0, od: ted }; x.n++; pokusy.set(adresa, x); throw chyba(/^\d{8}$/.test(kod) ? 'Tento kód lékaře neplatí' : 'Zadejte svůj 8místný kód lékaře', 403); }
+  return { kod, ico: v.ico || '', oznaceni: v.ico ? 'IČO ' + v.ico : 'kód ' + kod };
 }
 setInterval(() => { const t = Date.now(); for (const [k, v] of pokusy) if (t - v.od > 3600e3) pokusy.delete(k); }, 600e3).unref();
 
-zprava.post('/kod', h(async (req) => { overKod(req); return {}; }));
+zprava.post('/kod', h(async (req) => { const k = await overKod(req); return k.ico ? { poskytovatel: true } : {}; }));
 
 zprava.post('/rozbor', h(async (req) => {
   const b = req.body || {};
-  const kod = overKod(req);
+  const k = await overKod(req), kod = k.kod;
   const mime = text(b.mime, 80);
   if (!MIME.includes(mime)) throw chyba('Nahrajte zprávu v PDF nebo fotku zprávy (JPG, PNG)');
   const data = b.data ? Buffer.from(String(b.data), 'base64') : null;
@@ -61,7 +64,7 @@ zprava.post('/rozbor', h(async (req) => {
   const r = await rozborZpravy(z.text.slice(0, 60000), { telefony: [], osoby: [] }, { priBlokuLokalne: true });
   const v = r.vysledek || {};
   const sp = r.spotreba || {};
-  const uz = zapisUziti({ kod, bajtu: data.length, ocr: z.ocr, zdroj: r.zdroj, model: r.model, vstup: sp.vstup, vystup: sp.vystup, volani: sp.volani, usd: sp.usd, sekund: Math.round((Date.now() - t0) / 1000) });
+  const uz = zapisUziti({ kod, ico: k.ico, bajtu: data.length, ocr: z.ocr, zdroj: r.zdroj, model: r.model, vstup: sp.vstup, vystup: sp.vystup, volani: sp.volani, usd: sp.usd, sekund: Math.round((Date.now() - t0) / 1000) });
   /* pojistka: kdyby se jméno nebo RČ pacienta dostalo do navržených řádků (rozbor vrací text s obnovenými zástupnými značkami),
      v odpovědi se nahradí „…“ – jméno patří jen do Průkazu, kam si ho pacient napíše sám */
   const id0 = r.identita || {}, rcCisla = String(id0.rc || '').replace(/\D/g, '');
@@ -69,7 +72,7 @@ zprava.post('/rozbor', h(async (req) => {
   const bez = (s) => { let x = String(s); for (const re of hledej) x = x.replace(re, '…'); if (rcCisla.length >= 9) x = x.replace(/\d{6}\s?\/?\s?\d{3,4}/g, (m) => (m.replace(/\D/g, '') === rcCisla ? '…' : m)); return x; };
   const radkyB = (pole) => radky(pole).map(bez);
   // jen anonymní souhrn do logu serveru (bez obsahu a bez identity)
-  console.log(`[zprava] rozbor ${Math.round(data.length / 1024)} kB · ${z.ocr ? 'OCR ' : ''}${Math.round((Date.now() - t0) / 1000)} s · ${r.zdroj}${r.aiBlokovano ? ' (AI blokováno)' : ''} · skryto ${r.pocetNahrad || 0} · kód ${kod} · ${uz.vstup}+${uz.vystup} tokenů · ${uz.kc} Kč · ${ip(req)}`);
+  console.log(`[zprava] rozbor ${Math.round(data.length / 1024)} kB · ${z.ocr ? 'OCR ' : ''}${Math.round((Date.now() - t0) / 1000)} s · ${r.zdroj}${r.aiBlokovano ? ' (AI blokováno)' : ''} · skryto ${r.pocetNahrad || 0} · ${k.oznaceni} · ${uz.vstup}+${uz.vystup} tokenů · ${uz.kc} Kč · ${ip(req)}`);
   // identita (jméno, RČ, adresa…) se nevrací – aplikace ani Průkaz ji nedostanou
   return { vysledek: { dg: radkyB(v.dg), alergie: radkyB(String(v.alergie || '').split(/[;\n]/)), medikace: radkyB(v.medikace), opioidy: radkyB(v.opioidy), parenteralni: radkyB(v.parenteralni), sos: radkyB(v.sos), chybi: radkyB(v.chybi) },
     zdroj: r.zdroj, pocetNahrad: r.pocetNahrad || 0, ocr: !!z.ocr };
@@ -79,7 +82,7 @@ zprava.post('/zasilka', h(async (req) => {
   omez('zprava-zasilka:' + ip(req), 40, 3600e3);
   /* 0.11.149: zásilku smí vytvořit jen držitel kódu lékaře – údaje před odesláním zkontroloval, proto je Průkaz uloží jako
      ověřené lékařem. Příznak drží server (ne zašifrovaný obsah), takže ho nejde podvrhnout bez kódu. */
-  overKod(req);
+  await overKod(req);
   return zalozZasilku({ id: id(req.body), sifra: (req.body || {}).sifra, lekar: true });
 }));
 zprava.post('/zasilka/stav', h(async (req) => ({ ceka: cekaZasilka(id(req.body)) })));
