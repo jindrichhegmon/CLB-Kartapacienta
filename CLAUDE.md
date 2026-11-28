@@ -16,7 +16,8 @@
   `/api/d/sdilet` platilo jen pro něj; endpoint zůstává kvůli kompatibilitě a dřívější záznamy se dál ukazují (Od pacienta). Do telefonu pacienta
   nikdy deník, PINy týmu ani tajemství kódu lékaře. Nikdy přímo do jiných tabulek. Dokumenty pacientovi (od 0.11.118) jen ty s
   `A_KP_Dokument.ProPacienta = 1`: v balíku jen metadata a otisk, obsah jen přes `GET /api/d/dokument/:id` (vlastnictví ověřit v jednom dotazu, jinak 404).
-  Od 0.11.148 aplikace **Zpráva do Průkazu** (`nastroje/zprava-do-prukazu`, Netlify site zprava-do-prukazu) – pokyn vlastníka: **bez přihlášení
+  Od 0.11.148 aplikace **Zpráva do Průkazu** (web je od 28. 11. 2026 v samostatném repozitáři **JHN-PrukazPacientaAIscan**, Netlify site
+  zprava-do-prukazu nasazuje jeho `main`; tady zůstává jen server) – pokyn vlastníka: **bez přihlášení
   a bez vazby na Kartu pacienta**, jen analyzátor zprávy a posílač do Průkazu. API `/api/z/*` (`src/routes/zprava.js`): rozbor zprávy
   přes `rozborZpravy()` (identita se nevrací), šifra jen v paměti (`src/zasilka.js`, 30 min, jednou), žádný tenant, nic do DB. Kód (12 znaků)
   → HKDF → číslo zásilky + klíč AES-GCM v prohlížeči i v Průkazu; na server nikdy kód ani jméno. CORS `KP_ZPRAVA_ORIGINY` (`src/cors.js`).

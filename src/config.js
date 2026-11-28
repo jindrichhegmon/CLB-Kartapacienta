@@ -56,7 +56,7 @@ export const config = {
   prukazOriginy: env('KP_PRUKAZ_ORIGINY', 'https://dialogusprukaz.netlify.app').split(/\s+/).filter(Boolean),
   // 0.11.111: adresa aplikace Průkaz pacienta – odkaz v SMS a v QR kódu pro telefon pacienta (Můj průkaz /pacient/ je zrušený)
   prukazAdresa: env('KP_PRUKAZ_ADRESA', 'https://dialogusprukaz.netlify.app').replace(/\/+$/, ''),
-  // 0.11.148: malá aplikace „Zpráva do Průkazu“ (nastroje/zprava-do-prukazu, Netlify) – přihlášení, rozbor zprávy a předání zásilky
+  // 0.11.148: malá aplikace „Zpráva do Průkazu“ (repozitář JHN-PrukazPacientaAIscan, Netlify) – rozbor zprávy a předání zásilky
   zpravaOriginy: env('KP_ZPRAVA_ORIGINY', 'https://zprava-do-prukazu.netlify.app').split(/\s+/).filter(Boolean),
   // 0.11.149: Zpráva do Průkazu – rozbor zprávy jen s 8místným kódem lékaře. Kódy jsou jen v .env na serveru (KP_ZPRAVA_KODY, oddělené
   // mezerou nebo čárkou) – do gitu nepatří; při nasazení se na ně zeptá deploy/vps-deploy.sh. Bez kódů je rozbor vypnutý.

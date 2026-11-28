@@ -1,5 +1,5 @@
 /**
- * Zpráva do Průkazu (0.11.148) – jednorázová zásilka z malé webové aplikace „Zpráva do Průkazu“ (nastroje/zprava-do-prukazu)
+ * Zpráva do Průkazu (0.11.148) – jednorázová zásilka z malé webové aplikace „Zpráva do Průkazu“ (repozitář JHN-PrukazPacientaAIscan)
  * do aplikace Průkaz pacienta. Bez přihlášení a bez vazby na Kartu pacienta (žádný tenant, žádná databáze).
  *
  * Aplikace vytvoří náhodný kód (12 znaků, např. 7K3M-Q9TX-2HDR) a z něj v prohlížeči odvodí (HKDF-SHA-256) dvě věci:
