@@ -32,6 +32,11 @@ export const config = {
   ai: {
     apiKey: env('ANTHROPIC_API_KEY'),
     model: env('KP_AI_MODEL', 'claude-sonnet-5-5'),
+    // 0.11.149: ceník AI v USD za milion tokenů (výchozí = Claude Sonnet 5.5: vstup 2, výstup 10) a kurz pro přepočet na Kč – jen pro
+    // přehled nákladů (Zpráva do Průkazu); při změně modelu nebo ceníku upravit v .env
+    cenaVstup: Number(env('KP_AI_CENA_VSTUP', '2')),
+    cenaVystup: Number(env('KP_AI_CENA_VYSTUP', '10')),
+    kurzUsd: Number(env('KP_KURZ_USD', '22')),
   },
   // SMS s odkazem na spárování telefonu s kartou (Twilio – stejné proměnné jako jhn-apps; účet + token, nebo API klíč + tajemství)
   sms: {
@@ -51,7 +56,21 @@ export const config = {
   prukazOriginy: env('KP_PRUKAZ_ORIGINY', 'https://dialogusprukaz.netlify.app').split(/\s+/).filter(Boolean),
   // 0.11.111: adresa aplikace Průkaz pacienta – odkaz v SMS a v QR kódu pro telefon pacienta (Můj průkaz /pacient/ je zrušený)
   prukazAdresa: env('KP_PRUKAZ_ADRESA', 'https://dialogusprukaz.netlify.app').replace(/\/+$/, ''),
-  verze: '0.11.144',
+  // 0.11.148: malá aplikace „Zpráva do Průkazu“ (repozitář JHN-PrukazPacientaAIscan, Netlify) – rozbor zprávy a předání zásilky
+  zpravaOriginy: env('KP_ZPRAVA_ORIGINY', 'https://zprava-do-prukazu.netlify.app').split(/\s+/).filter(Boolean),
+  // 0.11.149: Zpráva do Průkazu – rozbor zprávy jen s 8místným kódem lékaře. Kódy jsou jen v .env na serveru (KP_ZPRAVA_KODY, oddělené
+  // mezerou nebo čárkou) – do gitu nepatří; při nasazení se na ně zeptá deploy/vps-deploy.sh. Bez kódů je rozbor vypnutý.
+  // Správa kódů a fakturace přijde v samostatné aplikaci.
+  zpravaKody: env('KP_ZPRAVA_KODY').split(/[\s,;]+/).filter((k) => /^\d{8}$/.test(k)),
+  // 0.11.150: poskytovatelé a jejich PINy jsou v databázi fakturace (agenda Průkaz – poskytovatelé, jhn-apps aplikace prukaz-overeni) –
+  // přihlášení ze Zprávy do Průkazu (hlavička x-prukaz-prihlaseni) se ověřuje tam; prázdné = jen kódy z KP_ZPRAVA_KODY
+  prukazOvereniUrl: env('KP_PRUKAZ_OVERENI_URL', 'https://95-216-201-2.sslip.io/api/apps/prukaz-overeni'),
+  // 0.11.151: každý rozbor přihlášeného poskytovatele (tokeny AI, cena – bez obsahu a pacienta) se ohlásí agendě do Fakturace JHN
+  // (prukaz-overeni, akce rozbor). Sdílený token = PRUKAZ_OVERENI_TOKEN v /opt/jhn-apps/.env – doplní DialogusPrukaz/poskytovatele/nasadit.sh.
+  prukazOvereniToken: env('KP_PRUKAZ_OVERENI_TOKEN'),
+  // kam se zapisuje spotřeba (jeden řádek JSON na rozbor); složka data/zprava se při nasazení nemaže (deploy/vps-deploy.sh)
+  zpravaData: env('KP_ZPRAVA_DATA', 'data/zprava'),
+  verze: '0.11.153',
 };
 
 export function zkontrolujKonfiguraci() {

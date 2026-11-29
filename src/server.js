@@ -6,12 +6,13 @@
  *   /pacient/   zrušený Můj průkaz (0.11.111) – jen stránka s odkazem na Průkaz pacienta (DialogusPrukaz); vlastní telefon pacienta = Průkaz pacienta
  *   /prukaz/    Průkaz pro plán péče (prototyp, zadání MUDr. Kabelky): pacientem řízená karta bez serveru – jen statické soubory, žádné API
  *   (/demo/ – původní lokální prototyp – od 0.2.0 zrušen, adresa přesměruje na úvod)
- * API: /api/admin/*, /api/c/*, /api/d/*, /api/napoveda (návod + chat), /api/partner/* (PéčeDoma: kód lékaře dne), /api/health
+ * API: /api/admin/*, /api/c/*, /api/d/*, /api/z/* (Zpráva do Průkazu), /api/napoveda (návod + chat), /api/partner/* (PéčeDoma: kód lékaře dne), /api/health
  */
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config, zkontrolujKonfiguraci } from './config.js';
+import { corsPovolen } from './cors.js';
 import { pool } from './db.js';
 import { smsDuvod } from './telefon.js';
 import { admin } from './routes/admin.js';
@@ -20,6 +21,7 @@ import { device } from './routes/device.js';
 import { napoveda } from './routes/napoveda.js';
 import { partner } from './routes/partner.js';
 import { pd } from './routes/pd.js';
+import { zprava } from './routes/zprava.js';
 import { spustSynchronizaci } from './pecedoma.js';
 import { videoServer } from './video.js';
 
@@ -48,15 +50,14 @@ app.use((req, res, next) => {
   if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
   next();
 });
-/* 0.11.109: CORS pro Průkaz pacienta (DialogusPrukaz, web na Netlify / aplikace pro Android a iPhone) – jen vyjmenované cesty
-   a jen z adres v KP_PRUKAZ_ORIGINY; přihlášení je hlavičkou Authorization (token zařízení), cookies se nepoužívají */
-const PRUKAZ_CESTY = new Set(['/api/d/parovat', '/api/d/parovaci-info', '/api/d/cislo', '/api/d/stav', '/api/d/sync', '/api/d/sdilet', '/api/napoveda', '/api/napoveda/dotaz']);
+/* 0.11.109: CORS pro Průkaz pacienta, 0.11.148 i pro aplikaci Zpráva do Průkazu – jen vyjmenované cesty a jen z adres
+   v KP_PRUKAZ_ORIGINY / KP_ZPRAVA_ORIGINY (src/cors.js); přihlášení je hlavičkou Authorization, cookies se nepoužívají */
 app.use((req, res, next) => {
   const o = req.headers.origin;
-  if (!o || !(PRUKAZ_CESTY.has(req.path.replace(/\/$/, '')) || /^\/api\/d\/dokument\/\d+$/.test(req.path)) || !config.prukazOriginy.includes(o)) return next();
+  if (!corsPovolen(o, req.path)) return next();
   res.setHeader('Access-Control-Allow-Origin', o);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization, x-prukaz-prihlaseni');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Max-Age', '600');
   res.setHeader('Access-Control-Expose-Headers', 'X-Sha256');   // 0.11.118: Průkaz ověří otisk staženého dokumentu
@@ -76,6 +77,7 @@ app.use('/api/d', device);
 app.use('/api/napoveda', napoveda);
 app.use('/api/partner', partner);
 app.use('/api/pd', pd);
+app.use('/api/z', zprava);   // 0.11.148: Zpráva do Průkazu – bez přihlášení, bez databáze
 app.use('/api', (req, res) => res.status(404).json({ ok: false, chyba: 'Neznámý endpoint' }));
 
 // ostrá verze: lokální prototyp už není

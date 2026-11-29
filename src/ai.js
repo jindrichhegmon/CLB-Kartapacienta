@@ -39,14 +39,16 @@ Limitaci uveď jen tehdy, když ji zpráva výslovně uvádí jako přání paci
 Do "chybi" dávej jen názvy polí, ke kterým zpráva nic neuvádí – žádná doporučení, rady ani hodnocení.`;
 
 /* 0.11.138: při přetížení nebo dočasné chybě AI služby (429, 5xx, 529) jedno opakování po 3 s, než se přejde na rozbor podle pravidel */
-async function zavolejClaude(text) {
-  try { return await zavolejClaudeJednou(text); }
+async function zavolejClaude(text, spotreba) {
+  try { return await zavolejClaudeJednou(text, { spotreba }); }
   catch (e) {
     if (!/^AI (429|5\d\d)\b/.test(e.message)) throw e;
     await new Promise((ok) => setTimeout(ok, 3000));
-    return zavolejClaudeJednou(text);
+    return zavolejClaudeJednou(text, { spotreba });
   }
 }
+/** Cena volání AI v USD podle počtu tokenů (ceník v konfiguraci – KP_AI_CENA_VSTUP / KP_AI_CENA_VYSTUP za milion tokenů). */
+export const cenaAi = (vstup, vystup) => (vstup * config.ai.cenaVstup + vystup * config.ai.cenaVystup) / 1e6;
 /* 0.11.140: odpověď AI ve tvaru daném schématem (structured outputs) – dřív jen pokyn v textu a vytažení {…} z odpovědi.
    Nové modely před odpovědí přemýšlejí a to se počítá do max_tokens: při 2000 tokenech AI u delší zprávy limit vyčerpala
    dřív, než výsledek napsala („AI nevrátila JSON“). Teď 16000 tokenů, střední úsilí a kontrola, proč odpověď skončila. */
@@ -64,7 +66,7 @@ const SCHEMA = {
   },
   required: ['dg', 'alergie', 'medikace', 'opioidy', 'parenteralni', 'sos', 'funkce', 'pobyt', 'cil', 'limity', 'doklad', 'kontakty', 'chybi', 'citace'],
 };
-async function zavolejClaudeJednou(text, { schema = true } = {}) {
+async function zavolejClaudeJednou(text, { schema = true, spotreba = null } = {}) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': config.ai.apiKey, 'anthropic-version': '2023-06-01' },
@@ -79,10 +81,12 @@ async function zavolejClaudeJednou(text, { schema = true } = {}) {
   if (!r.ok) {
     const chyba = (await r.text()).slice(0, 200);
     // kdyby model nebo účet schéma odpovědi nepřijal, zkusit to jednou postaru (pokyn v textu)
-    if (schema && r.status === 400 && /output_config|format|schema/i.test(chyba)) return zavolejClaudeJednou(text, { schema: false });
+    if (schema && r.status === 400 && /output_config|format|schema/i.test(chyba)) return zavolejClaudeJednou(text, { schema: false, spotreba });
     throw new Error(`AI ${r.status}: ${chyba}`);
   }
   const d = await r.json();
+  // 0.11.149: spotřeba tokenů (i u odpovědi, která pak neprojde – platí se za ni také); výstup zahrnuje i přemýšlení modelu
+  if (spotreba && d.usage) { spotreba.vstup += (d.usage.input_tokens || 0) + (d.usage.cache_creation_input_tokens || 0) + (d.usage.cache_read_input_tokens || 0); spotreba.vystup += d.usage.output_tokens || 0; spotreba.volani++; }
   if (d.stop_reason === 'refusal') throw new Error('AI rozbor odmítla (refusal)');
   if (d.stop_reason === 'max_tokens') throw new Error('AI odpověď nedokončila (max_tokens)');
   const out = (d.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();
@@ -253,11 +257,12 @@ export async function rozborZpravy(text, znamo = {}, { priBlokuLokalne = false }
     return { blokovano: true, duvod: 'Po anonymizaci v textu zůstalo něco, co vypadá jako identifikátor (' + a.zbytky.join(', ') + '). Dotaz na AI nebyl odeslán.', pocetNahrad: a.pocetNahrad, anonymniText: a.text, identita };
   }
   let surovy, zdroj = 'lokalne', model = null, chybaAi = null;
+  const spotreba = { vstup: 0, vystup: 0, volani: 0 };
   if (a.blokovano) {   // priBlokuLokalne: do AI nic neodejde, zprávu rozebere server sám podle pravidel
     surovy = lokalniRozbor(a.text);
     surovy.chybi = [`AI rozbor se neodeslal – v textu zůstalo něco, co vypadá jako identifikátor (${a.zbytky.join(', ')}). Zprávu rozebral server sám podle pravidel.`, ...(surovy.chybi || [])];
   } else if (config.ai.apiKey) {
-    try { surovy = await zavolejClaude(a.text); zdroj = 'ai'; model = config.ai.model; }
+    try { surovy = await zavolejClaude(a.text, spotreba); zdroj = 'ai'; model = config.ai.model; }
     catch (e) {
       chybaAi = String(e.message || e).replace(/\s+/g, ' ').slice(0, 300);
       console.warn('AI rozbor selhal, použit rozbor podle pravidel:', chybaAi);
@@ -271,5 +276,6 @@ export async function rozborZpravy(text, znamo = {}, { priBlokuLokalne = false }
   if (!['symptom', 'limited', 'full'].includes(surovy.cil)) surovy.cil = '';   // 0.11.139: žádná výchozí hodnota – cíl volí lékař
   // identita pacienta: jméno se z textu nevytěžuje přes AI – z hlavičky si ho vezme server sám (src/identita.js)
   const zHlavicky = identita.jmenoCele ? { jmenoCele: identita.jmenoCele, ...(identita.rok ? { rok: identita.rok } : {}) } : {};
-  return { blokovano: false, aiBlokovano: a.blokovano, vysledek: { ...obnov(surovy, a.mapa), ...zHlavicky }, identita, anonymniText: a.text, pocetNahrad: a.pocetNahrad, zdroj, model, chybaAi };
+  return { blokovano: false, aiBlokovano: a.blokovano, vysledek: { ...obnov(surovy, a.mapa), ...zHlavicky }, identita, anonymniText: a.text, pocetNahrad: a.pocetNahrad, zdroj, model, chybaAi,
+    spotreba: { ...spotreba, usd: cenaAi(spotreba.vstup, spotreba.vystup) } };
 }

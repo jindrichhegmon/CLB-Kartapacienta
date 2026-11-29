@@ -722,11 +722,12 @@ function revize() {
 }
 /* ---- deník ---- */
 function tabDenik(d) {
-  const typy = ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Návštěva hospice', 'Telefonát', 'Pozorování rodiny', 'Zhoršení stavu', 'Stav stabilizován'];
+  const typy = ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Návštěva hospice', 'Telefonát', 'Pozorování rodiny', 'Zhoršení stavu', 'Stav stabilizován', KP.NAVRAT];   // 0.11.144
   return `<div class="grid2 l"><div>${KP.denikHTML(d.denikAsc)}</div>
     <div class="panel" style="align-self:start"><div class="panel-h"><h2>Nový zápis</h2></div><div class="form ${d.op.zapis ? '' : 'locked'}" style="padding:14px">
       <div class="field"><label>Typ</label><select id="d_typ">${typy.map((t) => `<option>${t}</option>`).join('')}</select></div>
-      <div class="field"><label>Text</label><textarea id="d_txt" style="font-family:var(--font)" placeholder="Co se děje, co bylo provedeno…"></textarea></div>
+      ${KP.navratPoleHTML()}
+      <div class="field"><label id="d_txt_l">Text</label><textarea id="d_txt" style="font-family:var(--font)" placeholder="Co se děje, co bylo provedeno…"></textarea></div>
       <button class="btn primary ulozit" id="d_ok">Zapsat jako ${esc(S.ja.jmeno)}</button>
       <div class="note">Zápisy nelze mazat ani měnit, jen doplňovat. Zápisy z telefonu mají čas, kdy byly pořízeny, i když se odeslaly později.</div></div></div></div>`;
 }
@@ -1154,7 +1155,9 @@ function bindTab() {
   document.querySelectorAll('tr[data-v]').forEach((r) => (r.onclick = async () => {
     try { const v = await C(`/pacient/${S.pacId}/plan/${r.dataset.v}`); modal(`<h2>Plán – verze ${v.verze}</h2><div class="muted">${esc(v.podepsal)} · ${esc(fmtDT(v.vytvoreno))} · platnost do ${fmtD(v.platnostDo)}</div>${planForm(v.data, v.platnostDo, true, 'h')}<div class="quick"><button class="btn" data-close>Zavřít</button></div>`); } catch (e) { toast(e.message); }
   }));
-  on('d_ok', () => akce('/denik', { typ: $('d_typ').value, text: $('d_txt').value }, 'Zapsáno'));
+  // 0.11.144: Návrat z nemocnice – pole odkud, kam, převoz a kdy; text je pak jen poznámka
+  if ($('d_typ')) $('d_typ').onchange = () => { const nv = $('d_typ').value === KP.NAVRAT; $('nv_pole').hidden = !nv; $('d_txt_l').textContent = nv ? 'Poznámka (volitelně)' : 'Text'; $('d_txt').placeholder = nv ? 'např. stav po návratu, změny v léčbě, co zařídit' : 'Co se děje, co bylo provedeno…'; };
+  on('d_ok', () => { const nv = $('d_typ').value === KP.NAVRAT; akce('/denik', { typ: $('d_typ').value, text: nv ? KP.navratText($('d_txt').value.trim()) : $('d_txt').value }, nv ? 'Návrat z nemocnice zapsán' : 'Zapsáno'); });
   on('k_ok', async () => {
     const e = S.kontEdit ? d.kontakty.find((x) => x.id === S.kontEdit) : null;
     const body = { jmeno: $('k_j').value, tel: $('k_t').value, skupina: $('k_s').value, pozn: $('k_p').value };
@@ -1372,7 +1375,7 @@ function tiskParovani(r, platnostHodin, w) {
   w.document.write(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Spárování telefonu – ${esc(p.prijmeni)} ${esc(p.jmeno)} – Karta pacienta</title><style>
     @page{size:A4;margin:12mm 14mm}*{box-sizing:border-box}body{margin:0;font-family:Calibri,'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1f2a37;font-size:10.5pt;line-height:1.35}
     .hl{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;border-bottom:.6mm solid #0060AA;padding-bottom:2.5mm}
-    .stitek{color:#D52B1E;font-weight:700;letter-spacing:.8pt;font-size:8.5pt;text-transform:uppercase}h1{color:#0060AA;font-size:20pt;margin:1mm 0;line-height:1.1}.pod{color:#55657A}.logo{height:18mm}
+    .stitek{color:#D52B1E;font-weight:700;letter-spacing:.8pt;font-size:8.5pt;text-transform:uppercase}h1{color:#0060AA;font-size:20pt;margin:1mm 0;line-height:1.1}.pod{color:#55657A}.logo{height:18mm}.loga{display:flex;gap:3mm;align-items:center}
     .pac{display:flex;gap:8mm;background:#E4EEF8;border:.3mm solid #B9CDE3;border-radius:2.5mm;padding:3mm 5mm;margin:4mm 0}.pac .l{font-size:8.5pt;color:#55657A}.pac .v{font-size:13pt;font-weight:700}.pac .tel{font-size:16pt;font-weight:800;color:#0060AA}
     .grid{display:grid;grid-template-columns:72mm 1fr;gap:7mm;align-items:start}.qr svg{width:72mm;height:72mm;display:block}.qr .p{font-size:8pt;color:#55657A;text-align:center;margin-top:1mm}
     h2{color:#0060AA;font-size:12.5pt;margin:0 0 2mm}ol{margin:0;padding-left:5mm}ol li{margin:0 0 2mm}
@@ -1381,7 +1384,7 @@ function tiskParovani(r, platnostHodin, w) {
     .pata{margin-top:6mm;text-align:center;font-size:8pt;color:#0060AA;border-top:.3mm solid #B9CDE3;padding-top:1.5mm}
     @media screen{body{background:#888;padding:8mm}.list{background:#fff;width:210mm;min-height:297mm;margin:0 auto;padding:12mm 14mm;box-shadow:0 2px 12px rgba(0,0,0,.4)}}
   </style></head><body><div class="list">
-    <div class="hl"><div><div class="stitek">Spárování telefonu · Karta pacienta on-line</div><h1>Nahrání karty do telefonu u pacienta</h1><div class="pod">${esc(ps.nazev || S.ja.poskytovatel || '')}</div></div><img class="logo" src="${o}/img/logo-centrum.png" alt="Centrum pro léčbu bolesti a paliativní medicínu"></div>
+    <div class="hl"><div><div class="stitek">Spárování telefonu · Karta pacienta on-line</div><h1>Nahrání karty do telefonu u pacienta</h1><div class="pod">${esc(ps.nazev || S.ja.poskytovatel || '')}</div></div><div class="loga"><img class="logo" src="${o}/img/logo-centrum.png" alt="Centrum pro léčbu bolesti a paliativní medicínu"><img class="logo" src="${o}/img/logo-dialogus.png" alt="Dialogus"></div></div>
     <div class="pac"><div><div class="l">Pacient</div><div class="v">${esc(p.prijmeni)} ${esc(p.jmeno)}${p.rok ? ', ' + esc(p.rok) : ''}</div><div class="l">průkaz ${esc(p.kod)}</div></div>
       <div><div class="l">Karta jde nahrát jen do telefonu s číslem</div><div class="tel">${esc(r.telefonKarty)}</div></div></div>
     ${(r.dalsiNaTelefonu || []).length ? `<p>V tomto telefonu už je karta jiného pacienta – nová se přidá vedle (${r.dalsiNaTelefonu.length} ${r.dalsiNaTelefonu.length === 1 ? 'pacient' : 'pacienti'}); po spuštění se vybírá pacient.</p>` : ''}
@@ -2133,7 +2136,7 @@ async function letakTelefonu(t) {
       @page{size:A4;margin:10mm 12mm 12mm}*{box-sizing:border-box}body{margin:0;font-family:Calibri,'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1f2a37;font-size:9pt;line-height:1.3}
       .hl{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;border-bottom:.6mm solid #0060AA;padding-bottom:2mm}
       .stitek{color:#D52B1E;font-weight:700;letter-spacing:.8pt;font-size:8.5pt;text-transform:uppercase}h1{color:#0060AA;font-size:17pt;margin:.5mm 0 .5mm;line-height:1.1}
-      .pod{color:#55657A;font-size:9.5pt}.logo{height:17mm}
+      .pod{color:#55657A;font-size:9.5pt}.logo{height:17mm}.loga{display:flex;gap:3mm;align-items:center}
       .tel{display:flex;gap:6mm;align-items:center;background:#E4EEF8;border:.3mm solid #B9CDE3;border-radius:2.5mm;padding:2mm 4mm;margin:3mm 0}
       .tel .c{font-size:16pt;font-weight:800;color:#0060AA;letter-spacing:.4pt}.tel .i{font-size:8.5pt;color:#334}.tel .i b{color:#1f2a37}
       .grid{display:grid;grid-template-columns:1fr 38mm;gap:5mm;align-items:start}
@@ -2147,7 +2150,7 @@ async function letakTelefonu(t) {
       @media screen{body{background:#888;padding:8mm}.list{background:#fff;width:210mm;min-height:297mm;margin:0 auto;padding:10mm 12mm 12mm;box-shadow:0 2px 12px rgba(0,0,0,.4)}}
     </style></head><body><div class="list">
       <div class="hl"><div><div class="stitek">Informace k telefonu · Karta pacienta on-line</div><h1>Telefon s kartami pacientů</h1><div class="pod">${esc(t.nazev)}${t.popis ? ' · ' + esc(t.popis) : ''}</div></div>
-        <img class="logo" src="${o}/img/logo-centrum.png" alt="Centrum pro léčbu bolesti a paliativní medicínu"></div>
+        <div class="loga"><img class="logo" src="${o}/img/logo-centrum.png" alt="Centrum pro léčbu bolesti a paliativní medicínu"><img class="logo" src="${o}/img/logo-dialogus.png" alt="Dialogus"></div></div>
       <div class="tel"><div><div class="i">Tento telefon</div><div class="c">${esc(x.hezky)}</div></div><div class="i">Telefon patří: <b>${esc(org)}</b><br>Tým: <b>${esc(t.nazev)}</b> · pacientů v telefonu: <b>${pac.length + x.skrytych}</b><br>Při ztrátě nebo potížích volejte: <b>${esc(volat || '—')}</b></div></div>
       <div class="grid"><div>
         <h2>K čemu telefon slouží</h2>

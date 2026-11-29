@@ -211,7 +211,7 @@ central.get('/prehled', sUzivatelem(async (q, s, req) => {
       (SELECT COUNT(*) FROM dbo.A_KP_Zarizeni z WHERE z.PacientID = p.PacientID AND z.Stav = 'SPAROVANO' AND z.Rezim = 'ZAPUJCENY') AS telefonu,
       (SELECT COUNT(*) FROM dbo.A_KP_Zarizeni z WHERE z.PacientID = p.PacientID AND z.Stav = 'SPAROVANO' AND z.Rezim = 'PACIENT') AS prukazu,
       (SELECT TOP 1 z.Telefon FROM dbo.A_KP_Zarizeni z WHERE z.PacientID = p.PacientID AND z.Stav = 'SPAROVANO' AND z.Rezim = 'ZAPUJCENY' ORDER BY z.PosledniSync DESC) AS telefonKarty,
-      (SELECT TOP 1 d.Typ FROM dbo.A_KP_Denik d WHERE d.PacientID = p.PacientID AND d.Typ IN ('Zhoršení stavu','Stav stabilizován','Výjezd ZZS') ORDER BY d.CasZapisu DESC, d.DenikID DESC) AS posledniKrize,
+      (SELECT TOP 1 d.Typ FROM dbo.A_KP_Denik d WHERE d.PacientID = p.PacientID AND d.Typ IN ('Zhoršení stavu','Stav stabilizován','Výjezd ZZS','Návrat z nemocnice') ORDER BY d.CasZapisu DESC, d.DenikID DESC) AS posledniKrize,
       (SELECT TOP 1 CONVERT(char(16), d.CasZapisu, 120) FROM dbo.A_KP_Denik d WHERE d.PacientID = p.PacientID ORDER BY d.CasZapisu DESC, d.DenikID DESC) AS posledniZapis,
       (SELECT TOP 1 CONVERT(char(16), g3.Navrzeno, 120) FROM dbo.A_KP_Garance g3 WHERE g3.PacientID = p.PacientID AND g3.Stav = 'NAVRZENO') AS predavaSe,
       (SELECT TOP 1 g4.PoskytovatelID FROM dbo.A_KP_Garance g4 WHERE g4.PacientID = p.PacientID AND g4.Stav = 'NAVRZENO') AS predavaSeKomu,
@@ -1290,7 +1290,8 @@ central.post('/pecedoma/sync-vse', sUzivatelem(async (q, s) => {
   if (!nast.nastaveno) throw chyba('Propojení s PéčeDoma není nastavené (Správa organizace → Nastavení)');
   const pac = await q.all(`SELECT PacientID AS id, LOWER(CONVERT(char(36), PdKlientID)) AS pd FROM dbo.A_KP_Pacient WHERE Stav = 'AKTIVNI' AND PdKlientID IS NOT NULL`);
   let ok = 0; const chyby = [];
-  for (const p of pac) { try { await synchronizujPacienta(q, nast, p.id, p.pd); ok++; } catch (e) { chyby.push(String(e.message || e).slice(0, 120)); } }
+  // 0.11.147: každý pacient ve vlastní krátké transakci – jinak by zámky celé synchronizace (~1 min) blokovaly přehled pacientů ostatním
+  for (const p of pac) { try { await vTenantu(s.tenant, (q2) => synchronizujPacienta(q2, nast, p.id, p.pd)); ok++; } catch (e) { chyby.push(String(e.message || e).slice(0, 120)); } }
   await audit(q, { uzivatelId: s.uzivatelId, kdo: s.jmeno, akce: 'PéčeDoma: synchronizace všech pacientů', detail: `${ok} z ${pac.length}${chyby.length ? ', chyb ' + chyby.length : ''}`, ip: s.ip });
   return { celkem: pac.length, ok, chyby: chyby.slice(0, 5) };
 }, { lekar: true }));

@@ -16,6 +16,27 @@
   `/api/d/sdilet` platilo jen pro něj; endpoint zůstává kvůli kompatibilitě a dřívější záznamy se dál ukazují (Od pacienta). Do telefonu pacienta
   nikdy deník, PINy týmu ani tajemství kódu lékaře. Nikdy přímo do jiných tabulek. Dokumenty pacientovi (od 0.11.118) jen ty s
   `A_KP_Dokument.ProPacienta = 1`: v balíku jen metadata a otisk, obsah jen přes `GET /api/d/dokument/:id` (vlastnictví ověřit v jednom dotazu, jinak 404).
+  Od 0.11.148 aplikace **Zpráva do Průkazu** (web je od 28. 11. 2026 v samostatném repozitáři **JHN-PrukazPacientaAIscan**, Netlify site
+  zprava-do-prukazu nasazuje jeho `main`; tady zůstává jen server) – pokyn vlastníka: **bez přihlášení
+  a bez vazby na Kartu pacienta**, jen analyzátor zprávy a posílač do Průkazu. API `/api/z/*` (`src/routes/zprava.js`): rozbor zprávy
+  přes `rozborZpravy()` (identita se nevrací), šifra jen v paměti (`src/zasilka.js`, 30 min, jednou), žádný tenant, nic do DB. Kód (12 znaků)
+  → HKDF → číslo zásilky + klíč AES-GCM v prohlížeči i v Průkazu; na server nikdy kód ani jméno. CORS `KP_ZPRAVA_ORIGINY` (`src/cors.js`).
+  Od 0.11.149 je rozbor zpoplatněný: jen s 8místným **kódem lékaře** (`KP_ZPRAVA_KODY` jen v `.env` na serveru – kódy nikdy do gitu; ptá se na ně `deploy/vps-deploy.sh`) a každý rozbor se zapíše do
+  spotřeby `data/zprava/uziti.jsonl` (`src/uziti.js` – kód, tokeny, cena; nikdy obsah ani identita; soubor se jen doplňuje a při nasazení
+  se nemaže). Přehled `GET /api/admin/zprava-uziti` (správa tenantů).
+  Od 0.11.150 (pokyn vlastníka: kódy patří do databáze fakturace): poskytovatelé a jejich 8místné PINy jsou v agendě **Průkaz – poskytovatelé**
+  (Fakturace JHN, CLB1 `JHNICO_PrukazPoskytovatel`, jhn-apps `prukaz-overeni`; zdroj DialogusPrukaz `poskytovatele/`). Web pošle přihlášení
+  v hlavičce `x-prukaz-prihlaseni` a Karta se jen zeptá agendy (`src/poskytovatel.js`, `KP_PRUKAZ_OVERENI_URL`) – PIN nikdy nevidí, do CLB1
+  nesahá. Spotřeba se pak počítá IČO poskytovatele. `KP_ZPRAVA_KODY` zůstává jen jako dočasná náhrada do zavedení přihlášení na webu.
+  Od 0.11.151 se každý rozbor přihlášeného poskytovatele ohlásí agendě (`src/hlaseni.js`, akce `rozbor`, token `KP_PRUKAZ_OVERENI_TOKEN`
+  doplní `DialogusPrukaz/poskytovatele/nasadit.sh`): jen čísla ze spotřeby (čas, kB, OCR, zdroj, model, tokeny, cena, doba, IP lékaře) –
+  nikdy obsah ani pacient. Fakturace JHN je ukazuje v agendě (Přihlášení a rozbory). Hlášení běží na pozadí a rozbor nezastaví.
+  Od 0.11.152 (pokyn vlastníka) se poskytovateli počítá i každá zpráva **odeslaná do Průkazu a převzatá pacientem** (`data/zprava/zasilky.jsonl`,
+  agendě akce `zasilka`): jen náhodné číslo zásilky serveru, čas odeslání, velikost a čas převzetí. O pacientovi ani jeho telefonu nikdy nic –
+  žádná IP telefonu, žádný kód zprávy ani číslo zásilky z kódu. Počet jedinečných Průkazů se nepočítá (telefon o sobě nic neposílá).
+- Přihlášení do centrály rovnou z PéčeDoma (od 0.11.144, sloučeno do 0.11.153): partnerské API `POST /api/partner/prihlaseni`
+  (`src/routes/partner.js`) vydá jednorázovou vstupenku, centrála ji přijme z `#sso=` přes `POST /api/c/sso` (`src/routes/central.js`).
+  **Při slučování větví a nasazení ji nevynechat** – bez ní se PéčeDoma (tlačítko 🪪 Karta pacienta) pořád ptá na přihlášení.
 - Jednoduchý režim organizace (`A_KP_Nastaveni.REZIM_JEDNODUCHY = '1'`, Správa → Nastavení): jen skrývá obrazovky (centrála: třída `jednoduchy`
   na `<html>`, prvky `jen-plny`), data ani audit se nemění. V něm smí sestra totéž co lékař (`opravneni()`, `sUzivatelem`) a garantem nového
   pacienta je vždy pracoviště přihlášeného uživatele.

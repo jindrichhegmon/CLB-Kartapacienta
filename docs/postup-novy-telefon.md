@@ -90,7 +90,13 @@ nepoužívají). Podrobně v `android/windows/CTI-ME-Windows.txt`.
 
 ## Aktualizace aplikace na telefonu, který už je kiosk
 
-Správce zařízení zůstává, stačí nahrát nové APK (telefon na kabelu, ladění USB zapnuté a potvrzené). Jeden příkaz:
+**Nová verze aplikace celá jedním příkazem** (od 0.1.19): sestaví release, podepíše ho klíčem `kiosk.jks` (heslo se zadá skrytě), ověří, že podpis je stejný jako u aplikace na serveru, nasadí ji na server a nahraje do telefonů na kabelu – na každý krok se zeptá:
+
+```
+cd ~/Downloads/CLB-Kartapacienta && ./android/sestavit-aplikaci.sh
+```
+
+Jen nahrání hotového APK do telefonu: Správce zařízení zůstává, stačí nahrát nové APK (telefon na kabelu, ladění USB zapnuté a potvrzené). Jeden příkaz:
 
 ```
 cd ~/Documents/Claude/Projects/CLB-Kartapacienta && ./android/nahrat-telefon.sh
@@ -107,6 +113,9 @@ Změny samotné karty (webu) se do telefonu propisují samy po `./deploy/vps-dep
 Servis (5× klepnout do rohu, PIN) → **Vrátit telefon**. Nebo z Macu: `adb shell dpm remove-active-admin cz.centrumlb.kartapacienta/.AdminReceiver`. Pak jde aplikaci odinstalovat a přidat účty.
 
 ## Když se něco nedaří
+
+- **Příchozí hovor nejde přijmout** (karta ukazovala jen Zavěsit): od aplikace 0.1.19 je při zvonění nahoře zelený pruh **Přijmout / Odmítnout**. Starší telefony aktualizovat (`./android/nahrat-telefon.sh` výše).
+- **Hovory jdou přes Wi-Fi** (volání přes Wi-Fi / VoWiFi, např. na číslo linky): servis (5× klepnout do rohu, PIN) → **Mobilní síť a volání přes Wi-Fi** → vypnout **Volání přes Wi-Fi**; po zavření nastavení se kiosk sám zamkne. Aplikace to přepnout nesmí – Android to dovolí jen uživateli. Volání přes Wi-Fi je vhodné vypnout už při přípravě telefonu.
 
 - **„Karta pacienta pravidelně přestává fungovat“** (pád aplikace): `adb logcat -d | grep -A 25 "FATAL EXCEPTION" | tail -60` a výpis poslat k opravě. Dočasně lze kiosk vypnout příkazem `remove-active-admin` výše.
 - **Build hlásí „R$color is defined multiple times“** nebo soubory `… 2.jar`: duplikáty od iCloudu v sestavovací složce. `rm -rf android/app/build android/build android/.gradle` a sestavit znovu. Lépe projekt držet mimo synchronizovanou složku Documents.

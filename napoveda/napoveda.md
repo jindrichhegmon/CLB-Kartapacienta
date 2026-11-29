@@ -208,6 +208,7 @@ Deník je primárně o pacientovi: zápisy týmu, rodiny a záchranky. Systémov
 ![Deník pacienta](/napoveda/img/c-denik.png)
 
 - Do deníku zapisuje tým kolem pacienta (role péče, lékař, garant). Zápisy **Zhoršení stavu** (a Výjezd ZZS) jsou v seznamu červeně, **Stav stabilizován** zeleně, aby byly epizody zhoršení vidět na první pohled. U pacienta propojeného s PéčeDoma jde každé zhoršení i stabilizace automaticky také do portálu (Data klienta → 🪪 Z Karty pacienta, historie zhoršení). Vyberete **typ** (změna stavu, podán SOS lék, návštěva lékaře, návštěva hospice, telefonát, pozorování rodiny, zhoršení stavu, stav stabilizován) a napíšete text.
+- **Návrat z nemocnice** (od 0.11.144, v centrále i na telefonu u pacienta – lékař, sestra, hospic, praktický lékař i rodina): po výběru typu se ukážou pole **Z které nemocnice / oddělení**, **Kdy se vrátil(a)**, **Kam** (domů, do domova pro seniory, do hospice, jinam), **Převoz** (dopravní zdravotní služba – sanitka, záchranná služba, rodina, jinak) a zatržítko **přivezl(a) propouštěcí zprávu**; text je pak jen poznámka. Zápis je v deníku zeleně a **uzavírá probíhající zhoršení** (stejně jako Stav stabilizován) – červený pruh na kartě i upozornění v přehledu zmizí. Odjezd do nemocnice zapisuje posádka ZZS jako **Výjezd ZZS → transport do nemocnice**. Propouštěcí zprávu pak nahrajte do Dokumentů a rozeberte (kapitola 22) – léky a diagnózy se doplní samy.
 - Zápisy **nelze mazat ani měnit**, jen doplňovat.
 - Zápisy z telefonu mají čas, kdy byly pořízeny, i když se odeslaly později. Zápis posádky ZZS je označený jako neověřený.
 
@@ -618,6 +619,14 @@ Po odemknutí jsou dlaždice **Karta, Diagnóza, Plán, Léky, Interní poznámk
 
 ![Telefon – zápis do deníku](/napoveda/img/k-denik.png)
 
+**Návrat z nemocnice** (od 0.11.144): v deníku vyberte typ **Návrat z nemocnice**, vyplňte nemocnici a oddělení, kdy a kam se pacient vrátil, čím byl převezen a zda přivezl propouštěcí zprávu; poznámka je volitelná. Zápis uzavře probíhající zhoršení.
+
+![Telefon – zápis návratu z nemocnice](/napoveda/img/k-navrat.png)
+
+**Návrat z nemocnice na zamčeném telefonu** (od 0.11.145): pod zápisem výjezdu ZZS je **sbalený** panel **Návrat z nemocnice – zápis** (od 0.11.146 se rozbalí klepnutím, používá se výjimečně) – pro toho, kdo pacienta přivezl nebo převzal a PIN nemá (rodina, řidič sanitky, sestra). Vyplní stejná pole a navíc své jméno a kdo je. V deníku je zápis označený jako *neověřený* (role „bez přihlášení“), stejně jako výjezd ZZS. U pacienta propojeného s PéčeDoma se návrat z nemocnice (zapsaný kdekoli) přenese i do PéčeDoma – Data klienta → 🪪 Z Karty pacienta, historie zhoršení a návratů (PéčeDoma 3.43).
+
+![Zamčený telefon – zápis návratu z nemocnice bez PINu](/napoveda/img/k-navrat-zamceno.png)
+
 - **Poznámky pacienta** – přání a hodnoty, poznámky a otázky, které pacient dříve poslal z aplikace Můj průkaz (zrušená v 0.11.111); jen ke čtení.
 
 ![Telefon – Poznámky pacienta ze sdílení](/napoveda/img/k-od-pacienta.png)
@@ -732,6 +741,23 @@ Postup:
 Rodina se ke kartě pacienta dostane buď **PINem na telefonu u lůžka** (kapitola 14), nebo si sama nainstaluje Průkaz pacienta a tým jí předá údaje do jejího telefonu.
 
 > Dřívější aplikace **Můj průkaz** (`/pacient/`, karta pro pacienta a rodinu) je od verze 0.11.111 zrušená. Starý odkaz z SMS otevře stránku s odkazem na Průkaz pacienta; záznamy, které z ní pacient dříve poslal, zůstávají v centrále v panelu Od pacienta.
+
+### Zpráva do Průkazu – zpráva rovnou do telefonu pacienta (od 0.11.148)
+
+Samostatná malá aplikace **Zpráva do Průkazu** – https://zprava-do-prukazu.netlify.app – **bez přihlášení a bez vazby na Kartu pacienta**. Hodí se pro lékaře kdekoli (nemocnice, praktický lékař, ambulance), kdo chce pacientovi dostat údaje ze zprávy do jeho Průkazu pacienta. Pacient se do Karty nezakládá a zprávy se neukládají.
+
+Čtení a rozbor zprávy je **placená služba** (od 0.11.149). Poskytovatelé a jejich **8místné PINy** vede provozovatel v agendě **Průkaz – poskytovatelé** ve Fakturaci (od 0.11.150): poskytovatel se zavede podle IČO, dostane PIN a ve Zprávě do Průkazu se přihlásí IČO + PINem. Server Karty si přihlášení ověří v agendě a každý rozbor počítá IČO poskytovatele. Do zavedení přihlášení na webu platí dočasně i 8místný kód lékaře z nastavení serveru.
+
+1. Zadejte **kód lékaře** a nahrajte **dekurz nebo zprávu** (PDF i naskenované, nebo fotku). Server zprávu přečte a rozebere – **do AI jde jen text bez jména, rodného čísla, adresy a telefonů** a jméno se ze serveru nevrací.
+2. Zkontrolujte a opravte diagnózy, léky a alergie; nechte zaškrtnuté **Přiložit i samotnou zprávu**.
+3. Klepněte na **Potvrzuji údaje a vytvořit kód pro Průkaz**. Aplikace ukáže **kód** (12 znaků, např. 7K3M-Q9TX-2HDR) a QR kód.
+4. Pacient v Průkazu pacienta dá **Zdraví a dokumenty → Rychle doplnit → Zpráva s kódem**, kód opíše nebo načte QR kód, údaje zkontroluje a uloží. Aplikace ukáže, až je zpráva převzatá.
+
+Údaje se v prohlížeči **zašifrují klíčem z kódu** – server dostane jen číslo zásilky a šifru, zprávu přečíst neumí. Šifra čeká nejvýš **30 minut a vydá se jen jednou**, pak se smaže; do databáze se nic neukládá. Jméno pacienta se nepřenáší – je jen v jeho Průkazu. Protože kód mají jen lékaři a lékař údaje před odesláním zkontroloval, v Průkazu se uloží jako **ověřené lékařem** (zdroj *od lékaře*); zpráva jde do Dokumentů.
+
+**Náklady a vyúčtování (provozovatel):** server si ke každému rozboru zapíše IČO a název poskytovatele (nebo kód lékaře), počet tokenů AI a cenu (bez obsahu zprávy a bez jména). Přehled po kódech a měsících je ve správě tenantů (`/tenanti/`) v panelu **Zpráva do Průkazu – náklady na rozbor zpráv**. Cena se počítá z ceníku AI a kurzu v nastavení serveru (`KP_AI_CENA_VSTUP`, `KP_AI_CENA_VYSTUP`, `KP_KURZ_USD`); platné kódy jsou zatím jen v nastavení serveru (`KP_ZPRAVA_KODY` v `.env`, do gitu nepatří) – při nasazení se na ně zeptá `deploy/vps-deploy.sh`, změna `KODY_ZPRAVA="…" ./deploy/vps-deploy.sh`. Po deseti špatných kódech z jedné adresy se zadávání na hodinu zablokuje.
+
+**Odeslané a převzaté zprávy (od 0.11.152):** server počítá i to, kolik zpráv poskytovatel odeslal do Průkazu a kolik si jich pacienti opravdu stáhli – ve stejném panelu (sloupce *Odesláno do Průkazu* a *Převzato*) a ve Fakturaci JHN v agendě Průkaz – poskytovatelé. Zapisuje se jen čas odeslání, velikost a čas převzetí; o pacientovi ani o jeho telefonu se neeviduje nic (ani adresa telefonu). Kolik různých pacientů (Průkazů) zprávy převzalo, se proto zjistit nedá – telefon o sobě nic neposílá.
 
 ## 20. Průkaz pro plán péče – prototyp pacientem řízené karty
 
