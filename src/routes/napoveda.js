@@ -57,6 +57,17 @@ Pravidla:
 - Návod obsahuje obrázky jako řádky ![popis](cesta) – nezmiňuj je a cesty neopisuj.
 - Na úplný konec odpovědi připoj samostatný řádek "Kapitola: 8. Telefon a PINy" (číslo a název kapitoly návodu, kde je věc popsaná; nejvýš dvě kapitoly na dvou řádcích). Aplikace z něj udělá odkaz do návodu. Když odpověď v návodu není, řádek vynech.`;
 
+/* 0.11.153: dotaz z chatu s hlasem (diktovaný, nebo zapnuté Nahlas) – odpověď se uživateli přečte, proto krátce a bez formátování */
+export const POKYN_HLASEM = 'Odpověď se uživateli přečte NAHLAS: nejvýš pět krátkých vět, nebo nejvýš pět kroků uvedených slovy „nejdřív“, „potom“, „nakonec“; žádný Markdown, číslování, odrážky, závorky ani odkazy. Řádek „Kapitola: …“ na konci ponech, ten se nečte.';
+
+/** Pokyny pro AI: návod je dlouhý a stálý – cachuje se; proměnlivý kontext (aplikace, obrazovka, hlas) jde až za něj. */
+export function systemDotazu({ aplikace, obrazovka = '', hlasem = false }) {
+  return [
+    { type: 'text', text: POKYNY + '\n\n=== NÁVOD K APLIKACI KARTA PACIENTA ===\n\n' + textNapovedy(), cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: `Kontext: uživatel používá ${aplikace}${obrazovka ? `, má otevřeno: ${obrazovka}` : ''}.` + (hlasem ? '\n' + POKYN_HLASEM : '') },
+  ];
+}
+
 /** Lokální odpověď bez AI: kapitola návodu s nejvíc shodnými slovy. */
 export function lokalne(dotaz) {
   const kap = textNapovedy().split(/\n(?=## )/).slice(1).map((t) => ({ nadpis: t.split('\n')[0].replace(/^##\s*/, ''), text: t }));
@@ -103,11 +114,7 @@ napoveda.post('/dotaz', h(async (req) => {
       headers: { 'content-type': 'application/json', 'x-api-key': config.ai.apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: config.ai.model, max_tokens: 1200,
-        // návod je dlouhý a stálý – cachuje se; proměnlivý kontext jde až za něj
-        system: [
-          { type: 'text', text: POKYNY + '\n\n=== NÁVOD K APLIKACI KARTA PACIENTA ===\n\n' + textNapovedy(), cache_control: { type: 'ephemeral' } },
-          { type: 'text', text: `Kontext: uživatel používá ${aplikace}${obrazovka ? `, má otevřeno: ${obrazovka}` : ''}.` },
-        ],
+        system: systemDotazu({ aplikace, obrazovka, hlasem: req.body.hlasem === true }),
         messages,
       }),
       signal: AbortSignal.timeout(60000),

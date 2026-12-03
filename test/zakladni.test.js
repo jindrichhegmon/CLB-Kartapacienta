@@ -94,6 +94,22 @@ test('nápověda: kapitoly, obrázky a lokální odpověď bez AI', async () => 
   assert.match(o, /Kapitola: (8\. Telefon a PINy|11\. Lidé a týmy)/);   // obě kapitoly o PINech jsou správná odpověď; váhy slov se mění s textem nápovědy
 });
 
+test('0.11.153: hlas v chatu nápovědy – krátká mluvená odpověď jen na vyžádání, čte a diktuje jen zařízení', async () => {
+  const { systemDotazu, POKYN_HLASEM } = await import('../src/routes/napoveda.js');
+  const bez = systemDotazu({ aplikace: 'centrální aplikaci', obrazovka: 'Pacienti' });
+  const s = systemDotazu({ aplikace: 'centrální aplikaci', obrazovka: 'Pacienti', hlasem: true });
+  assert.equal(bez.length, 2);
+  assert.ok(bez[0].cache_control && bez[0].text === s[0].text, 'návod (cachovaná část) se hlasem nemění');
+  assert.ok(!bez[1].text.includes('NAHLAS') && s[1].text.endsWith(POKYN_HLASEM));
+  assert.match(POKYN_HLASEM, /Kapitola/, 'odkaz na kapitolu zůstává i v mluvené odpovědi');
+  // prohlížeč: čtení hlasem zařízení a diktování rozpoznáváním řeči prohlížeče – žádný zvuk ani text ke čtení se neposílá na server
+  const js = fs.readFileSync(new URL('../public/shared/kp-napoveda.js', import.meta.url), 'utf8');
+  assert.match(js, /speechSynthesis\.speak/); assert.match(js, /hlasem \? \{ hlasem: true \} : \{\}/);
+  const volani = [...js.matchAll(/(?:fetch|KP\.api)\('([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(volani, ['/api/napoveda', '/api/napoveda/dotaz'], 'komponenta volá jen návod a dotaz');
+  assert.ok(!/new Audio|MediaRecorder|getUserMedia|XMLHttpRequest|sendBeacon/.test(js), 'žádné nahrávání ani vlastní odesílání');
+});
+
 test('role na kartě: typy zápisů v telefonu povoluje i server', async () => {
   const { POVOLENE } = await import('../src/routes/device.js');
   const html = fs.readFileSync(new URL('../public/karta/index.html', import.meta.url), 'utf8');

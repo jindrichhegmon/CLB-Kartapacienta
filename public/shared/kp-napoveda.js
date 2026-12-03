@@ -5,6 +5,9 @@
  * a do hlavičky vloží KP.tlacitkaHlavicky() – tlačítka obsluhuje jeden delegovaný posluchač, takže přežijí překreslení hlavičky.
  * Návod je Markdown z /api/napoveda (soubor napoveda/napoveda.md), obrázky v /napoveda/img. Chat: POST /api/napoveda/dotaz
  * (jen přihlášený uživatel nebo spárovaný telefon; dotazy jdou přes anonymizační bránu, k datům pacientů chat přístup nemá).
+ * Od 0.11.153 (jako v PéčeDoma): hlas v chatu – 🎙 diktování dotazu rozpoznáváním řeči prohlížeče (kde není, tlačítko se neukáže),
+ * 🔊 Nahlas / 🔇 Potichu a 🔊 u odpovědi čtou hlasem zařízení (nic se nikam neposílá), dotaz s `hlasem: true` dostane krátkou odpověď
+ * k poslechu. Chat jde tlačítkem ⤢ roztáhnout na 70 % obrazovky (pamatuje se na zařízení, na telefonu je chat přes celou obrazovku vždy).
  */
 (function () {
   const KP = window.KP;
@@ -155,54 +158,173 @@
     tenanti: ['Jak založím nového tenanta?', 'Jak resetuji heslo správce?'],
     pacient: ['Jak pošlu svá přání lékaři?', 'Jak vytisknu souhrn?', 'Co když zapomenu PIN?', 'Jak nastavím Zdravotní ID?'],
   };
+  /* ---- hlas v chatu (od 0.11.153): diktování = rozpoznávání řeči prohlížeče, čtení = hlas zařízení ---- */
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const CTENI = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+  const H = { rec: null, diktovano: false, mluvi: false, cislo: 0, hlidac: null };
+  const VOLBY = {}; // volby i bez úložiště prohlížeče (anonymní okno) – jinak by tlačítka nešla přepnout
+  const volba = (k, vychozi) => { try { const v = localStorage.getItem(k); if (v === '1' || v === '0') return v === '1'; } catch { /* */ } return k in VOLBY ? VOLBY[k] : vychozi; };
+  const ulozVolbu = (k, ano) => { VOLBY[k] = !!ano; try { localStorage.setItem(k, ano ? '1' : '0'); } catch { /* */ } };
+  const nahlas = () => CTENI && volba('kp_chat_nahlas', false);
+  /* co se čte: bez řádku „Kapitola: …“ (z něj je odkaz), bez Markdownu, odkazů a značek anonymizace */
+  const mluvene = (t) => String(t || '').replace(/^[ \t]*Kapitol[ay]:.*$/gim, '').replace(/https?:\/\/\S+/g, 'odkaz').replace(/\[[A-ZÁ-Ž_]+_\d+\]/g, '').replace(/[*_#`>|]+/g, '').replace(/\s+/g, ' ').trim();
+  function hlasStav() {
+    const p = document.querySelector('.hlp-chat'); if (!p) return;
+    const m = p.querySelector('.hc-mic');
+    if (m) { m.hidden = !SR; m.classList.toggle('on', !!H.rec); m.setAttribute('aria-pressed', String(!!H.rec));
+      m.title = H.rec ? 'Poslouchám – klepnutím diktování ukončíte a dotaz se odešle' : 'Diktovat dotaz (odpověď se přečte nahlas)'; }
+    const n = p.querySelector('[data-c=nahlas]');
+    if (n) { const zap = nahlas(), text = zap ? '🔊 Nahlas' : '🔇 Potichu'; n.hidden = !CTENI;
+      if (n.dataset.stav !== text) { n.dataset.stav = text; n.textContent = text; }
+      n.setAttribute('aria-pressed', String(zap)); n.title = zap ? 'Odpovědi se čtou nahlas – klepnutím vypnete' : 'Číst odpovědi nahlas (odpověď na diktovaný dotaz se přečte vždy)'; }
+    const r = p.querySelector('.hc-hlas');
+    if (r) { const t = H.rec ? '🎙 Poslouchám… mluvte, klepnutím na mikrofon dotaz odešlete' : H.mluvi ? '🔊 Čtu odpověď nahlas…' : '';
+      r.hidden = !t; r.classList.toggle('mic', !!H.rec);
+      if (r.dataset.stav !== t) { r.dataset.stav = t; r.firstChild.textContent = t; }
+      r.lastChild.hidden = !!H.rec || !t; }
+  }
+  /* prohlížeč pustí zvuk jen po klepnutí – na iPhonu se hlas zařízení při klepnutí odemkne tichým čtením */
+  function hlasOdemkni() { if (IOS && CTENI && !H.mluvi) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { /* */ } } }
+  function hlasTicho() {
+    H.cislo++;
+    if (H.hlidac) { clearInterval(H.hlidac); H.hlidac = null; }
+    if (CTENI && H.mluvi) { try { speechSynthesis.cancel(); } catch { /* */ } }
+    H.mluvi = false;
+    if (H.rec) { const r = H.rec; H.rec = null; try { r.abort(); } catch { /* */ } }
+    hlasStav();
+  }
+  function hlasPrecti(text, opakovani) {
+    if (!opakovani) hlasTicho();
+    const t = mluvene(text);
+    if (!CTENI || !t) return;
+    try { speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume(); } catch { /* */ }
+    // po větách – dlouhý text Chrome uprostřed utne
+    const casti = (t.match(/[^.!?]+[.!?]*/g) || [t]).reduce((a, v) => { v = v.trim(); if (!v) return a; if (a.length && (a[a.length - 1] + ' ' + v).length < 220) a[a.length - 1] += ' ' + v; else a.push(v); return a; }, []);
+    const hlasy = speechSynthesis.getVoices().filter((v) => /^cs/i.test(v.lang)), hlas = hlasy.find((v) => v.localService) || hlasy[0] || null;
+    const cislo = ++H.cislo;
+    const konec = () => { if (cislo !== H.cislo) return; H.mluvi = false; if (H.hlidac) { clearInterval(H.hlidac); H.hlidac = null; } hlasStav(); };
+    H.mluvi = true;
+    casti.forEach((c, i) => {
+      const u = new SpeechSynthesisUtterance(c); u.lang = 'cs-CZ'; if (hlas) u.voice = hlas;
+      if (i === casti.length - 1) u.onend = u.onerror = konec;
+      speechSynthesis.speak(u);
+    });
+    // pojistka: čtení se nerozběhlo (Chrome ho po cancel() občas zahodí, iPhone bez klepnutí nepustí) → jednou znovu, pak úklid stavu
+    let tiku = 0, bezelo = false;
+    H.hlidac = setInterval(() => {
+      if (cislo !== H.cislo) return;
+      tiku++;
+      if (speechSynthesis.speaking) bezelo = true;
+      if (speechSynthesis.speaking || speechSynthesis.pending) return;
+      if (!bezelo && tiku < 3) return; // chvíle na rozjezd
+      clearInterval(H.hlidac); H.hlidac = null;
+      if (!bezelo && !opakovani) { hlasPrecti(text, true); return; }
+      const nerozbehlo = !bezelo; konec();
+      if (nerozbehlo) KP.toast('Zvuk se nepodařilo spustit. Zkontrolujte hlasitost a klepněte na 🔊 u odpovědi.');
+    }, 500);
+    hlasStav();
+  }
+  function hlasDiktuj() {
+    const p = document.querySelector('.hlp-chat'); if (!p) return;
+    if (H.rec) { try { H.rec.stop(); } catch { /* */ } return; } // konec diktování → onend odešle, co zaznělo
+    if (!SR || p.dataset.ceka) return;
+    hlasTicho(); hlasOdemkni();
+    const ta = p.querySelector('textarea'), puvodni = ta.value.trim();
+    let finalni = '', cast = '', chyba = '', r;
+    try { r = new SR(); } catch { KP.toast('Diktování se nepodařilo spustit.'); return; }
+    r.lang = 'cs-CZ'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    r.onresult = (e) => {
+      cast = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalni += t; else cast += t; }
+      ta.value = ((puvodni ? puvodni + ' ' : '') + (finalni + cast)).trim();
+    };
+    r.onerror = (e) => { chyba = (e && e.error) || 'chyba'; };
+    r.onend = () => {
+      if (H.rec !== r) return;
+      H.rec = null; hlasStav();
+      const text = ((puvodni ? puvodni + ' ' : '') + (finalni || cast)).trim();
+      if (chyba === 'not-allowed' || chyba === 'service-not-allowed') { KP.toast('Mikrofon není povolený. Povolte ho prohlížeči v nastavení stránky.'); return; }
+      if (chyba === 'aborted') return;
+      if (!text || text === puvodni) { KP.toast('Nebylo rozumět. Zkuste to prosím znovu.'); hlasPrecti('Nebylo rozumět. Zkuste to prosím znovu.'); return; }
+      H.diktovano = true; posli(text);
+    };
+    H.rec = r;
+    try { r.start(); } catch { H.rec = null; KP.toast('Diktování se nepodařilo spustit.'); }
+    hlasStav();
+  }
+
+  const velky = () => volba('kp_chat_velky', false);
+  function chatVelikost() {
+    const p = document.querySelector('.hlp-chat'); if (!p) return;
+    const v = velky(), b = p.querySelector('[data-c=velky]');
+    p.classList.toggle('velky', v);
+    if (b) { const t = v ? '⤡' : '⤢'; if (b.dataset.stav !== t) { b.dataset.stav = t; b.textContent = t; }
+      b.setAttribute('aria-pressed', String(v)); b.title = v ? 'Zmenšit okno chatu' : 'Roztáhnout chat na 70 % obrazovky'; b.setAttribute('aria-label', b.title); }
+  }
   function chat() {
     let p = document.querySelector('.hlp-chat');
     if (!p) {
       p = document.createElement('div'); p.className = 'hlp-chat';
-      p.innerHTML = `<div class="hc-h"><b>💬 Zeptat se nápovědy<small>odpovídá jen podle návodu, data pacientů nevidí</small></b><button data-c="novy" title="Začít znovu">Nový</button><button data-c="zavrit" aria-label="Zavřít">✕</button></div>
-        <div class="hc-zpravy"></div><form><textarea placeholder="Napište dotaz k obsluze aplikace…" aria-label="Dotaz"></textarea><button class="btn primary" type="submit">Poslat</button></form>`;
+      p.innerHTML = `<div class="hc-h"><b>💬 Zeptat se nápovědy<small>odpovídá jen podle návodu, data pacientů nevidí</small></b><button data-c="nahlas" class="hc-nahlas" hidden></button><button data-c="velky" class="hc-roztahnout"></button><button data-c="novy" title="Začít znovu">Nový</button><button data-c="zavrit" aria-label="Zavřít">✕</button></div>
+        <div class="hc-zpravy"></div><div class="hc-hlas" hidden aria-live="polite"><span></span><button type="button">⏹ Zastavit</button></div>
+        <form><textarea placeholder="Napište dotaz k obsluze aplikace…" aria-label="Dotaz"></textarea><button class="btn hc-mic" type="button" hidden aria-label="Diktovat dotaz">🎙</button><button class="btn primary" type="submit">Poslat</button></form>`;
       document.body.appendChild(p);
       p.querySelector('[data-c=zavrit]').onclick = zavriChat;
-      p.querySelector('[data-c=novy]').onclick = () => { N.chat = []; ulozChat(); kresliChat(); };
+      p.querySelector('[data-c=novy]').onclick = () => { hlasTicho(); N.chat = []; ulozChat(); kresliChat(); };
+      p.querySelector('[data-c=velky]').onclick = () => { ulozVolbu('kp_chat_velky', !velky()); chatVelikost(); const box = p.querySelector('.hc-zpravy'); box.scrollTop = box.scrollHeight; };
+      p.querySelector('[data-c=nahlas]').onclick = () => {
+        const zap = !nahlas(); ulozVolbu('kp_chat_nahlas', zap);
+        if (zap) hlasOdemkni(); else hlasTicho();
+        hlasStav(); KP.toast(zap ? 'Odpovědi nápovědy se budou číst nahlas.' : 'Odpovědi se nečtou nahlas. Odpověď na diktovaný dotaz se přečte vždy.');
+      };
+      p.querySelector('.hc-hlas button').onclick = hlasTicho;
+      p.querySelector('.hc-mic').onclick = hlasDiktuj;
       const ta = p.querySelector('textarea');
       p.querySelector('form').onsubmit = (e) => { e.preventDefault(); posli(ta.value); };
       ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); posli(ta.value); } };
     }
+    chatVelikost(); hlasStav();
     kresliChat();
     setTimeout(() => p.querySelector('textarea').focus(), 50);
   }
-  function zavriChat() { const p = document.querySelector('.hlp-chat'); if (p) p.remove(); }
+  function zavriChat() { hlasTicho(); const p = document.querySelector('.hlp-chat'); if (p) p.remove(); }
   function kresliChat(ceka) {
     const p = document.querySelector('.hlp-chat'); if (!p) return;
     const box = p.querySelector('.hc-zpravy');
-    const zprava = (m) => {
+    const zprava = (m, i) => {
       if (m.role === 'user') return `<div class="hc-m u">${esc(m.text)}</div>`;
       const kap = [];
       const telo = m.text.replace(/^\s*Kapitola:\s*(\d+)\.\s*(.+)$/gm, (_, c, n) => { kap.push([c, n.trim()]); return ''; }).trim();
-      return `<div class="hc-m a">${esc(telo)}${kap.map(([c, n]) => `<br><a class="kap" data-kap="${esc(c)}">📖 Kapitola ${esc(c)}. ${esc(n)}</a>`).join('')}</div>`;
+      return `<div class="hc-m a">${esc(telo).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')}${kap.map(([c, n]) => `<br><a class="kap" data-kap="${esc(c)}">📖 Kapitola ${esc(c)}. ${esc(n)}</a>`).join('')}${CTENI ? `<button type="button" class="hc-cti" data-i="${i}" title="Přečíst odpověď nahlas" aria-label="Přečíst odpověď nahlas">🔊</button>` : ''}</div>`;
     };
-    box.innerHTML = (N.chat.length ? '' : `<div class="hc-m a">Dobrý den, poradím s obsluhou Karty pacienta. Odpovídám jen podle návodu – k údajům pacientů přístup nemám, proto do dotazu nepište jména ani rodná čísla.</div>
+    box.innerHTML = (N.chat.length ? '' : `<div class="hc-m a">Dobrý den, poradím s obsluhou Karty pacienta. Odpovídám jen podle návodu – k údajům pacientů přístup nemám, proto do dotazu nepište ani neříkejte jména ani rodná čísla.</div>
         <div class="hc-navrhy">${(NAVRHY[N.aplikace] || NAVRHY.centrala).map((t) => `<button type="button">${esc(t)}</button>`).join('')}</div>`)
       + N.chat.map(zprava).join('') + (ceka ? '<div class="hc-m a">Hledám v návodu…</div>' : '');
     box.querySelectorAll('.hc-navrhy button').forEach((b) => (b.onclick = () => posli(b.textContent)));
     box.querySelectorAll('a.kap').forEach((a) => (a.onclick = () => { otevri(a.dataset.kap); if (matchMedia('(max-width:760px)').matches) zavriChat(); }));
+    box.querySelectorAll('.hc-cti').forEach((b) => (b.onclick = () => { const m = N.chat[+b.dataset.i]; if (m) { hlasOdemkni(); hlasPrecti(m.text); } }));
     box.scrollTop = box.scrollHeight;
   }
   async function posli(text) {
     const p = document.querySelector('.hlp-chat'); text = String(text || '').trim();
     if (!text || !p || p.dataset.ceka) return;
+    // odpověď se přečte, když se dotaz diktoval nebo je zapnuté Nahlas; server pak odpoví krátce a bez formátování
+    const hlasem = CTENI && (H.diktovano || nahlas()); H.diktovano = false;
+    hlasTicho(); if (hlasem) hlasOdemkni();
     p.querySelector('textarea').value = '';
     N.chat.push({ role: 'user', text }); ulozChat();
     p.dataset.ceka = '1'; kresliChat(true);
     try {
       const a = N.auth ? N.auth() : null;
       const r = await KP.api('/api/napoveda/dotaz', { method: 'POST', token: a && a.token, typ: (a && a.typ) || 'Bearer',
-        body: { zpravy: N.chat.slice(-12), aplikace: N.aplikace, obrazovka: String(N.obrazovka() || '').slice(0, 120) } });
+        body: { zpravy: N.chat.slice(-12), aplikace: N.aplikace, obrazovka: String(N.obrazovka() || '').slice(0, 120), ...(hlasem ? { hlasem: true } : {}) } });
       N.chat.push({ role: 'assistant', text: r.text || 'Odpověď se nepodařilo sestavit.' });
     } catch (e) {
       N.chat.push({ role: 'assistant', text: e.status === 401 ? 'Chat nápovědy je jen pro přihlášené uživatele a spárované telefony. Návod (📖) je dostupný vždy.' : 'Dotaz se nepodařilo odeslat: ' + e.message });
     }
     delete p.dataset.ceka; ulozChat(); kresliChat();
+    if (hlasem && document.querySelector('.hlp-chat')) hlasPrecti(N.chat[N.chat.length - 1].text);
   }
 
   function nastav(o) {
