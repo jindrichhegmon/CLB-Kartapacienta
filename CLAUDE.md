@@ -8,8 +8,12 @@
 - Deník a audit log jsou jen pro doplňování. Plán péče = nová verze, nikdy UPDATE.
 - Do AI nikdy neposílat identitu pacienta – vždy přes `rozborZpravy()` (`src/ai.js` → `src/anonym.js`). Po úpravě anonymizace spustit `npm test`.
 - Standard aplikací jako PéčeDoma: 📖 nápověda s obrázky, 💬 chat nad ní a 🎨 vzhled (`public/shared/kp-napoveda.js`). Od 0.11.153 má chat hlas
-  jako PéčeDoma (🎙 diktování rozpoznáváním řeči prohlížeče, 🔊 čtení hlasem zařízení – žádný zvuk přes náš server, žádný cloudový hlas;
-  dotaz s `hlasem: true` dostane krátkou odpověď, `POKYN_HLASEM`) a jde roztáhnout na 70 % obrazovky (⤢). Když se změní obrazovka
+  jako PéčeDoma (🎙 diktování rozpoznáváním řeči prohlížeče, 🔊 čtení; dotaz s `hlasem: true` dostane krátkou odpověď, `POKYN_HLASEM`)
+  a jde roztáhnout na 70 % obrazovky (⤢). Od 0.11.154 (pokyn vlastníka: okopírovat z nápovědy Ordinace) čte odpovědi hlas ze serveru
+  🗣 „Ivča“ (ElevenLabs, `src/hlas.js`, převzato z `jhn-apps/lib/pecedoma-hlas.js`; nastavení `KP_ELEVENLABS_KEY`, `KP_HLAS_*`, jinak ze
+  sdíleného `/opt/jhn-apps/.env` – klíč nikdy do gitu). **Do ElevenLabs smí jen text bez údajů pacientů:** rozhoduje server podpisem
+  (`hlasNapovedy` – bez slov z dotazu mimo návod, bez jmen pacientů organizace, bez cizích čísel a značek anonymizace); `POST /api/napoveda/hlas`
+  přečte jen podepsaný text nebo pevnou větu (`FRAZE`), ostatní čte hlas zařízení. Stránka sama zvuk nenahrává ani neposílá. Když se změní obrazovka
   nebo postup, uprav `napoveda/napoveda.md` (číslované kapitoly `## N. Název` – na čísla odkazují aplikace i chat) a obnov snímky
   `node scripts/napoveda-snimky.mjs` + `python3 scripts/napoveda-zmensit.py` (smyšlená data v napodobeném API ve skriptu).
 - Telefon má dva režimy (`A_KP_Zarizeni.Rezim`): zapůjčený (`/karta/`) a vlastní telefon pacienta (`PACIENT`). Vlastní telefon pacienta

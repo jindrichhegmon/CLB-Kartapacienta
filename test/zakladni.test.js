@@ -94,7 +94,7 @@ test('nápověda: kapitoly, obrázky a lokální odpověď bez AI', async () => 
   assert.match(o, /Kapitola: (8\. Telefon a PINy|11\. Lidé a týmy)/);   // obě kapitoly o PINech jsou správná odpověď; váhy slov se mění s textem nápovědy
 });
 
-test('0.11.153: hlas v chatu nápovědy – krátká mluvená odpověď jen na vyžádání, čte a diktuje jen zařízení', async () => {
+test('0.11.153: hlas v chatu nápovědy – krátká mluvená odpověď jen na vyžádání, stránka neposílá nic mimo nápovědu', async () => {
   const { systemDotazu, POKYN_HLASEM } = await import('../src/routes/napoveda.js');
   const bez = systemDotazu({ aplikace: 'centrální aplikaci', obrazovka: 'Pacienti' });
   const s = systemDotazu({ aplikace: 'centrální aplikaci', obrazovka: 'Pacienti', hlasem: true });
@@ -102,12 +102,14 @@ test('0.11.153: hlas v chatu nápovědy – krátká mluvená odpověď jen na v
   assert.ok(bez[0].cache_control && bez[0].text === s[0].text, 'návod (cachovaná část) se hlasem nemění');
   assert.ok(!bez[1].text.includes('NAHLAS') && s[1].text.endsWith(POKYN_HLASEM));
   assert.match(POKYN_HLASEM, /Kapitola/, 'odkaz na kapitolu zůstává i v mluvené odpovědi');
-  // prohlížeč: čtení hlasem zařízení a diktování rozpoznáváním řeči prohlížeče – žádný zvuk ani text ke čtení se neposílá na server
+  // prohlížeč: diktování rozpoznáváním řeči prohlížeče, čtení hlasem ze serveru (0.11.154, jen podepsaný text) nebo hlasem zařízení;
+  // stránka sama nic nenahrává a volá jen nápovědu
   const js = fs.readFileSync(new URL('../public/shared/kp-napoveda.js', import.meta.url), 'utf8');
   assert.match(js, /speechSynthesis\.speak/); assert.match(js, /hlasem \? \{ hlasem: true \} : \{\}/);
-  const volani = [...js.matchAll(/(?:fetch|KP\.api)\('([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(volani, ['/api/napoveda', '/api/napoveda/dotaz'], 'komponenta volá jen návod a dotaz');
-  assert.ok(!/new Audio|MediaRecorder|getUserMedia|XMLHttpRequest|sendBeacon/.test(js), 'žádné nahrávání ani vlastní odesílání');
+  const volani = [...new Set([...js.matchAll(/(?:fetch|KP\.api|volejApi)\('([^']+)'/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(volani, ['/api/napoveda', '/api/napoveda/dotaz', '/api/napoveda/hlas', '/api/napoveda/hlas-stav'], 'komponenta volá jen nápovědu');
+  assert.ok(!/MediaRecorder|getUserMedia|XMLHttpRequest|sendBeacon/.test(js), 'žádné nahrávání ani vlastní odesílání');
+  assert.match(js, /pevna \? \{ text \} : \{ text: hlas\.text, podpis: hlas\.podpis \}/, 'serveru jde ke čtení jen pevná věta nebo podepsaný text');
 });
 
 test('role na kartě: typy zápisů v telefonu povoluje i server', async () => {
