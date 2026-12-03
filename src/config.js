@@ -29,6 +29,17 @@ export const config = {
   secret: env('KP_SECRET'),
   // heslo do správy tenantů (superadmin provozovatele platformy)
   adminHeslo: env('KP_ADMIN_HESLO'),
+  // 0.11.154: hlas ze serveru pro chat nápovědy (ElevenLabs, src/hlas.js) – stejný hlas jako v nápovědě Ordinace (PéčeDoma): když
+  // nastavení v .env Karty není, převezme se ze sdíleného .env jhn-apps na stejném VPS. KP_HLAS=vypnuto hlas vypne. Klíč nikdy do gitu.
+  hlas: {
+    vypnuto: /^(vypnuto|ne|0|off)$/i.test(env('KP_HLAS')),
+    klic: tw('KP_ELEVENLABS_KEY', 'PECEDOMA_ELEVENLABS_KEY', 'CENTRUM_ELEVENLABS_KEY'),
+    id: tw('KP_HLAS_ID', 'PECEDOMA_HLAS_ID', 'CENTRUM_HLAS_ID'),
+    model: tw('KP_HLAS_MODEL', 'PECEDOMA_HLAS_MODEL', 'CENTRUM_HLAS_MODEL') || 'eleven_multilingual_v2',
+    nazev: (tw('KP_HLAS_NAZEV', 'PECEDOMA_HLAS_NAZEV', 'CENTRUM_HLAS_NAZEV') || 'Iva').slice(0, 20),
+    rychlost: Math.min(1.2, Math.max(0.7, Number(tw('KP_HLAS_RYCHLOST', 'PECEDOMA_HLAS_RYCHLOST', 'CENTRUM_HLAS_RYCHLOST')) || 0.85)),   // ElevenLabs dovoluje 0.7–1.2
+    maxDen: Number(env('KP_HLAS_MAX_ZNAKU_DEN')) || 60000,
+  },
   ai: {
     apiKey: env('ANTHROPIC_API_KEY'),
     model: env('KP_AI_MODEL', 'claude-sonnet-5-5'),
@@ -70,7 +81,7 @@ export const config = {
   prukazOvereniToken: env('KP_PRUKAZ_OVERENI_TOKEN'),
   // kam se zapisuje spotřeba (jeden řádek JSON na rozbor); složka data/zprava se při nasazení nemaže (deploy/vps-deploy.sh)
   zpravaData: env('KP_ZPRAVA_DATA', 'data/zprava'),
-  verze: '0.11.153',
+  verze: '0.11.155',
 };
 
 export function zkontrolujKonfiguraci() {

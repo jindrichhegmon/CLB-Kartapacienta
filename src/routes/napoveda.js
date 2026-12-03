@@ -1,8 +1,10 @@
 /**
  * Nápověda (standard aplikací jako PéčeDoma): návod s obrázky a chat nad ním.
  *   GET  /api/napoveda          → { text } Markdown z napoveda/napoveda.md (veřejné – jen návod, žádná data)
- *   POST /api/napoveda/dotaz    { zpravy:[{role,text}], aplikace, obrazovka } → { text }
+ *   POST /api/napoveda/dotaz    { zpravy:[{role,text}], aplikace, obrazovka, hlasem } → { text, hlas? }
  *        jen přihlášený uživatel centrály / správy tenantů (Bearer session) nebo spárovaný telefon (Device token)
+ *   GET  /api/napoveda/hlas-stav → { hlas: { nazev } | null }   0.11.154: nabízí server hlas (ElevenLabs, src/hlas.js – jako Ordinace)?
+ *   POST /api/napoveda/hlas     { text, podpis } → { mime, audio }   přečte jen pevnou větu nebo odpověď s podpisem z dotazu (hlas.text, hlas.podpis)
  * Asistent odpovídá jen podle návodu a k datům pacientů nemá přístup. Dotazy uživatele jdou přes anonymizační bránu (src/anonym.js);
  * když v nich zůstane něco jako identifikátor, k AI se neodešlou. Bez ANTHROPIC_API_KEY odpoví lokální hledání v návodu.
  */
@@ -15,6 +17,7 @@ import { h, chyba, omez, ip, bearer } from '../http.js';
 import { overSession, sha256 } from '../crypto.js';
 import { vTenantu } from '../db.js';
 import { anonymizuj } from '../anonym.js';
+import { hlasNastaveni, hlasDostupny, hlasNapovedy, prectiHlasem } from '../hlas.js';
 
 export const napoveda = Router();
 
@@ -32,17 +35,38 @@ export function textNapovedy() {
   return cache.text;
 }
 
-/** Kdo se ptá: session centrály / správy tenantů, nebo spárovaný telefon. */
-async function kdo(req) {
+/** Kdo se ptá: session centrály / správy tenantů, nebo spárovaný telefon. Vrací { nazev, tenant } (správa tenantů tenant nemá). */
+async function kdoJe(req) {
   const ses = overSession(bearer(req));
-  if (ses && (ses.typ === 'kp' || ses.typ === 'superadmin')) return ses.typ === 'kp' ? 'uživatel ' + ses.uzivatelId : 'správa tenantů';
+  if (ses && ses.typ === 'kp') return { nazev: 'uživatel ' + ses.uzivatelId, tenant: ses.tenant || '' };
+  if (ses && ses.typ === 'superadmin') return { nazev: 'správa tenantů', tenant: '' };
   const dev = bearer(req, 'Device');
   const m = dev.match(/^([A-Z0-9]{16})\.(\d+)\.(.+)$/);
   if (m) {
     const z = await vTenantu(m[1], (q) => q.one(`SELECT ZarizeniID FROM dbo.A_KP_Zarizeni WHERE ZarizeniID = @z AND TokenHash = @t AND Stav = 'SPAROVANO'`, { z: Number(m[2]), t: sha256(dev) }));
-    if (z) return 'telefon ' + z.ZarizeniID;
+    if (z) return { nazev: 'telefon ' + z.ZarizeniID, tenant: m[1] };
   }
   throw chyba('Chat nápovědy je jen pro přihlášené uživatele a spárované telefony', 401);
+}
+
+/* 0.11.154: jména a příjmení pacientů organizace – jen pro kontrolu textu určeného hlasu ze serveru (src/hlas.js); paměť 10 minut */
+const jmenaPamet = new Map();
+async function jmenaPacientu(tenant) {
+  if (!tenant) return [];
+  const p = jmenaPamet.get(tenant);
+  if (p && Date.now() - p.kdy < 10 * 60 * 1000) return p.seznam;
+  const rows = await vTenantu(tenant, (q) => q.all('SELECT DISTINCT Jmeno, Prijmeni FROM dbo.A_KP_Pacient'));
+  const seznam = [...new Set(rows.flatMap((r) => [r.Jmeno, r.Prijmeni]).map((x) => String(x || '').trim()).filter(Boolean))];
+  jmenaPamet.set(tenant, { kdy: Date.now(), seznam });
+  return seznam;
+}
+/** Smí odpověď přečíst hlas ze serveru? { nazev, podpis, text } nebo nic. Když se jména pacientů nepodaří načíst, čte hlas zařízení. */
+async function hlasOdpovedi(tazatel, odpoved, dotazy) {
+  if (!hlasDostupny()) return {};
+  try {
+    const hlas = hlasNapovedy({ kdo: tazatel.tenant + '|' + tazatel.nazev, odpoved, dotazy, znalosti: textNapovedy(), jmena: await jmenaPacientu(tazatel.tenant) });
+    return hlas ? { hlas } : {};
+  } catch (e) { console.warn('napoveda hlas: kontrola textu selhala', String(e.message).slice(0, 120)); return {}; }
 }
 
 const POKYNY = `Jsi asistent nápovědy k aplikaci "Karta pacienta" (paliativní průkaz: krizový plán péče, který má pacient v telefonu u lůžka). Aplikace má čtyři části: centrální aplikaci pro garanta a tým kolem pacienta, kartu na zapůjčeném telefonu u pacienta, aplikaci Můj průkaz pro pacienta ve vlastním telefonu a správu tenantů pro provozovatele platformy. Odpovídáš lékařům, sestrám, pečujícím, pacientům a správcům.
@@ -56,6 +80,17 @@ Pravidla:
 - Formát: prostý text, krátké odstavce, číslované kroky "1." "2." u postupů. Bez markdownových nadpisů a tabulek. Tučné jen výjimečně **hvězdičkami**.
 - Návod obsahuje obrázky jako řádky ![popis](cesta) – nezmiňuj je a cesty neopisuj.
 - Na úplný konec odpovědi připoj samostatný řádek "Kapitola: 8. Telefon a PINy" (číslo a název kapitoly návodu, kde je věc popsaná; nejvýš dvě kapitoly na dvou řádcích). Aplikace z něj udělá odkaz do návodu. Když odpověď v návodu není, řádek vynech.`;
+
+/* 0.11.153: dotaz z chatu s hlasem (diktovaný, nebo zapnuté Nahlas) – odpověď se uživateli přečte, proto krátce a bez formátování */
+export const POKYN_HLASEM = 'Odpověď se uživateli přečte NAHLAS: nejvýš pět krátkých vět, nebo nejvýš pět kroků uvedených slovy „nejdřív“, „potom“, „nakonec“; žádný Markdown, číslování, odrážky, závorky ani odkazy. Řádek „Kapitola: …“ na konci ponech, ten se nečte.';
+
+/** Pokyny pro AI: návod je dlouhý a stálý – cachuje se; proměnlivý kontext (aplikace, obrazovka, hlas) jde až za něj. */
+export function systemDotazu({ aplikace, obrazovka = '', hlasem = false }) {
+  return [
+    { type: 'text', text: POKYNY + '\n\n=== NÁVOD K APLIKACI KARTA PACIENTA ===\n\n' + textNapovedy(), cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: `Kontext: uživatel používá ${aplikace}${obrazovka ? `, má otevřeno: ${obrazovka}` : ''}.` + (hlasem ? '\n' + POKYN_HLASEM : '') },
+  ];
+}
 
 /** Lokální odpověď bez AI: kapitola návodu s nejvíc shodnými slovy. */
 export function lokalne(dotaz) {
@@ -76,11 +111,13 @@ napoveda.get('/', h(async () => ({ text: textNapovedy() })));
 
 napoveda.post('/dotaz', h(async (req) => {
   omez('napoveda:' + ip(req), 40);
-  const kdoSePta = await kdo(req);
+  const tazatel = await kdoJe(req), kdoSePta = tazatel.nazev;
   const zpravy = (Array.isArray(req.body && req.body.zpravy) ? req.body.zpravy : [])
     .map((m) => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', text: String((m && m.text) || '').trim().slice(0, MAX_ZNAKU) }))
     .filter((m) => m.text).slice(-MAX_ZPRAV);
   if (!zpravy.length || zpravy[zpravy.length - 1].role !== 'user') throw chyba('Chybí dotaz');
+  const puvodniDotazy = zpravy.filter((m) => m.role === 'user').map((m) => m.text);   // jen pro kontrolu, co smí přečíst hlas ze serveru
+  const odpovez = async (text) => ({ text, ...(await hlasOdpovedi(tazatel, text, puvodniDotazy)) });
   // dotazy uživatele přes anonymizační bránu – identita pacienta k AI nesmí
   for (const m of zpravy) {
     if (m.role !== 'user') continue;
@@ -89,7 +126,7 @@ napoveda.post('/dotaz', h(async (req) => {
     m.text = a.text;
   }
   const dotaz = zpravy[zpravy.length - 1].text;
-  if (!config.ai.apiKey) return { text: lokalne(dotaz) };
+  if (!config.ai.apiKey) return odpovez(lokalne(dotaz));
 
   const messages = [];
   for (const m of zpravy) { const l = messages[messages.length - 1]; if (l && l.role === m.role) l.content += '\n\n' + m.text; else messages.push({ role: m.role, content: m.text }); }
@@ -103,11 +140,7 @@ napoveda.post('/dotaz', h(async (req) => {
       headers: { 'content-type': 'application/json', 'x-api-key': config.ai.apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: config.ai.model, max_tokens: 1200,
-        // návod je dlouhý a stálý – cachuje se; proměnlivý kontext jde až za něj
-        system: [
-          { type: 'text', text: POKYNY + '\n\n=== NÁVOD K APLIKACI KARTA PACIENTA ===\n\n' + textNapovedy(), cache_control: { type: 'ephemeral' } },
-          { type: 'text', text: `Kontext: uživatel používá ${aplikace}${obrazovka ? `, má otevřeno: ${obrazovka}` : ''}.` },
-        ],
+        system: systemDotazu({ aplikace, obrazovka, hlasem: req.body.hlasem === true }),
         messages,
       }),
       signal: AbortSignal.timeout(60000),
@@ -116,10 +149,22 @@ napoveda.post('/dotaz', h(async (req) => {
     d = await r.json();
   } catch (e) {
     console.warn('napoveda: AI nedostupná', String(e.message).slice(0, 120));
-    return { text: lokalne(dotaz) };
+    return odpovez(lokalne(dotaz));
   }
   if (d.stop_reason === 'refusal') return { text: 'Na tohle nemůžu odpovědět. Zkuste dotaz přeformulovat nebo se obraťte na správce organizace.' };
   const text = (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
   console.log(new Date().toISOString(), 'napoveda', kdoSePta, `${dotaz.slice(0, 60)} → ${text.length} znaků`);
-  return { text: text || 'Odpověď se nepodařilo sestavit, zkuste to prosím znovu.' };
+  return text ? odpovez(text) : { text: 'Odpověď se nepodařilo sestavit, zkuste to prosím znovu.' };
+}));
+
+napoveda.get('/hlas-stav', h(async (req) => {
+  await kdoJe(req);
+  const n = hlasNastaveni();
+  return { hlas: hlasDostupny(n) ? { nazev: n.nazev } : null };
+}));
+
+napoveda.post('/hlas', h(async (req) => {
+  omez('napoveda-hlas:' + ip(req), 60);
+  const tazatel = await kdoJe(req);
+  return prectiHlasem({ kdo: tazatel.tenant + '|' + tazatel.nazev, text: req.body && req.body.text, podpis: req.body && req.body.podpis });
 }));

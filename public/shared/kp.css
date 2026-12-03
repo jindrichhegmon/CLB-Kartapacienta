@@ -520,6 +520,28 @@ body:has(.hlp-fab) .content{padding-bottom:84px}
 .hlp-chat .hc-navrhy button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;color:var(--fg)}
 .hlp-chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
 .hlp-chat textarea{flex:1;resize:none;height:44px;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;background:var(--surface);color:var(--fg)}
+/* 0.11.153: hlas v chatu (🎙 diktování, 🔊 Nahlas / 🔇 Potichu, řádek se stavem, 🔊 u odpovědi) a roztažení chatu na 70 % obrazovky */
+.hlp-chat .hc-h button[hidden],.hlp-chat form button[hidden],.hlp-chat .hc-hlas[hidden],.hlp-chat .hc-hlas button[hidden]{display:none}
+.hlp-chat .hc-h button{flex:none;white-space:nowrap}
+/* 0.11.154: volby hlasu (🔊 Nahlas / 🔇 Potichu, 🗣 hlas ze serveru) na vlastním řádku hlavičky – vedle názvu se do okna 420 px nevešly */
+.hlp-chat .hc-h{flex-wrap:wrap}
+.hlp-chat .hc-hlasvolby{flex:0 0 100%;display:flex;gap:8px;flex-wrap:wrap}
+.hlp-chat .hc-hlasvolby[hidden]{display:none}
+.hlp-chat .hc-h button.hc-volba{border:1.5px solid rgba(255,255,255,.6);border-radius:999px;font-weight:700;padding:5px 12px}
+.hlp-chat .hc-h button.hc-volba[aria-pressed="true"]{background:#fff;color:var(--accent-ink);border-color:#fff}
+.hlp-chat .hc-h button.hc-volba[aria-pressed="false"]{background:transparent;border-style:dashed;opacity:.85}
+.hlp-chat .hc-hlas{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:13px;font-weight:600;background:#dcfce7;color:#14532d;border-top:1px solid #86efac}
+.hlp-chat .hc-hlas.mic{background:#fee2e2;color:#7f1d1d;border-top-color:#fca5a5}
+.hlp-chat .hc-hlas span{flex:1;min-width:0}
+.hlp-chat .hc-hlas button{flex:none;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:700;border-radius:12px;border:1px solid currentColor;background:#fff;color:inherit;cursor:pointer}
+.hlp-chat form{align-items:flex-end}
+.hlp-chat textarea{min-height:0;height:62px}
+.hlp-chat form .hc-mic{flex:none;padding:0 12px;font-size:17px}
+.hlp-chat form .hc-mic.on{background:#e5484d;border-color:#e5484d;color:#fff;animation:hc-mic 1.2s ease-in-out infinite}
+@keyframes hc-mic{50%{opacity:.6}}
+.hlp-chat .hc-m .hc-cti{display:block;margin:6px 0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:2px 9px;font:inherit;font-size:13px;cursor:pointer}
+.hlp-chat.velky{width:70vw;height:70vh;max-width:calc(100vw - 32px);max-height:calc(100vh - 100px)}
+.hlp-chat.velky .hc-m{max-width:92%}
 /* 0.11.84: při otevřeném okně (modal) plovoucí Zeptat se nápovědy schovat – na menší obrazovce překrývalo tlačítka okna (např. Vytisknout štítky) */
 body:has(.modal) .hlp-fab,body:has(.sheet-bg) .hlp-fab{display:none}
 .hlp-fab{position:fixed;z-index:20;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));border:0;background:var(--accent);color:#fff;border-radius:999px;height:46px;padding:0 16px 0 6px;display:flex;align-items:center;gap:8px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;box-shadow:var(--shadow)}
@@ -531,7 +553,8 @@ body:has(.modal) .hlp-fab,body:has(.sheet-bg) .hlp-fab{display:none}
   .hlp-top h2{min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hlp-podtitul,.hlp-tisk{display:none}
   .hlp-obsah.otevreny{display:block;position:absolute;inset:auto 0 0 0;top:60px;z-index:2;border-right:0}
-  .hlp-chat{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0;border:0}
+  .hlp-chat,.hlp-chat.velky{right:0;bottom:0;width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;border:0}
+  .hlp-chat .hc-h button.hc-roztahnout{display:none}
   .hlp-fab .l{display:none}
   .hlp-fab{padding:0 6px}
 }

@@ -73,6 +73,13 @@
     'mic': '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>',
     'sparkles': '<path d="M12 3l2 5.5 5.5 2-5.5 2L12 18l-2-5.5-5.5-2 5.5-2z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
     'maximize': '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    /* 0.11.153: hlas v chatu nápovědy (čtení nahlas, potichu, zastavit) a zmenšení roztaženého chatu */
+    'minimize': '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
+    'volume': '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+    'volume-x': '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/>',
+    'square': '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+    /* 0.11.154: hlas ze serveru v chatu nápovědy */
+    'speech': '<path d="M8.8 20v-4.1l1.9.2a2.3 2.3 0 0 0 2.2-2.1V8.3A5.4 5.4 0 0 0 2 8.25c0 2.8.66 3.05 1 4.55a5.8 5.8 0 0 1 .03 2.76L2 20"/><path d="M19.8 17.8a7.5 7.5 0 0 0 0-10.6M17 15a3.5 3.5 0 0 0 0-5"/>',
     'credit-card': '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>',
     'grid': '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
     'ban': '<circle cx="12" cy="12" r="10"/><path d="M4.9 4.9l14.2 14.2"/>',
@@ -107,7 +114,7 @@
     '🔐': 'lock', '🔑': 'key',
     '📚': 'book', '📖': 'book-open',
     '🌅': 'sunrise', '📅': 'calendar', '🗓️': 'calendar', '🕘': 'clock', '🔁': 'refresh', '🔄': 'refresh',
-    '⭐': ['star', '#e0a800'], '🎨': 'palette', '🏢': 'building', '🗺️': 'map', '⛶': 'maximize', '💳': 'credit-card',
+    '⭐': ['star', '#e0a800'], '🎨': 'palette', '🏢': 'building', '🗺️': 'map', '⛶': 'maximize', '⤢': 'maximize', '⤡': 'minimize', '🔊': 'volume', '🔇': 'volume-x', '⏹': 'square', '🗣': 'speech', '💳': 'credit-card',
     '📹': 'video', '🏠': 'home', '🏷': 'tag', '🖼': 'image', '☰': 'menu', '🪪': 'id-card',
     '🔋': 'battery', '📟': 'keypad', '📍': 'map-pin', '↻': 'refresh', '🍎': 'apple', '🪟': 'windows',
     '🟢': ['dot', '#2fb86b'], '🟡': ['dot', '#f2c227'], '🟠': ['dot', '#f08c1e'], '🔴': ['dot', '#e5484d'], '🔵': ['dot', '#2e86d9'],

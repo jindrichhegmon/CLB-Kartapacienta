@@ -684,6 +684,19 @@ Tlačítko **💬 Zeptat se** (nebo modré **?** vlevo dole v centrální aplika
 - Chat **nevidí data pacientů**. Do dotazu nepište jména, rodná čísla ani telefony – dotaz projde anonymizační bránou, a kdyby v něm identifikátor zůstal, neodešle se.
 - Chat mohou používat přihlášení uživatelé a spárované telefony. Konverzace zůstává jen v tomto okně prohlížeče (tlačítko **Nový** ji smaže).
 
+**Hlas v chatu (od 0.11.153, stejně jako v nápovědě Ordinace a PéčeDoma):**
+
+- **🎙 Diktovat** (vedle tlačítka Poslat) – klepněte, řekněte dotaz a počkejte, nebo klepněte znovu; dotaz se sám odešle a odpověď se přečte nahlas. Nad polem je po tu dobu červený řádek **Poslouchám…**. Prohlížeč se napoprvé zeptá na povolení mikrofonu.
+- **🔇 Potichu / 🔊 Nahlas** v hlavičce chatu – když je zapnuté **Nahlas**, čte se každá odpověď, i na napsaný dotaz. Volba se pamatuje na tomto zařízení.
+- **🗣 Ivča** v hlavičce chatu (od 0.11.154) – odpovědi čte stejný hlas jako v nápovědě Ordinace. Klepnutím ho vypnete (**Ivča vyp.**) a čte pak hlas vašeho zařízení. Tlačítko je vidět, jen když je hlas na serveru nastavený; jeho jméno určuje server.
+- **🔊** pod odpovědí přečte tu jednu odpověď znovu, druhé klepnutí čtení zastaví. Během čtení je nad polem zelený řádek (**Čte Ivča…** nebo **Čte hlas zařízení…**) s tlačítkem **⏹ Zastavit**; čtení skončí i zavřením chatu nebo tlačítkem Nový.
+- Na dotaz položený hlasem odpovídá asistent kratší odpovědí, aby se dobře poslouchala. Odkaz na kapitolu návodu zůstává.
+- **Co kam odchází:** hlas Ivča vzniká ve službě pro převod textu na řeč, proto jí server pošle **jen text odpovědi, ve kterém není nic z vašeho dotazu, co návod nezná** (jméno, číslo), ani jméno pacienta. Každou jinou odpověď přečte hlas vašeho zařízení, který nikam neodchází. Totéž platí, když se hlas ze serveru nepodaří přehrát.
+- Diktování používá **rozpoznávání řeči vašeho prohlížeče** – ten kvůli tomu může zvuk zpracovat u svého výrobce (například Chrome u Googlu). Proto ani do diktovaného dotazu **neříkejte jména ani rodná čísla**; text dotazu jde jako vždy přes anonymizační bránu.
+- Tlačítka hlasu se ukážou jen tam, kde to zařízení umí. Diktování bývá v prohlížečích Chrome, Edge a Safari; v aplikaci v zapůjčeném telefonu se nediktuje, odpovědi tam může číst hlas ze serveru.
+
+**Větší okno chatu (od 0.11.153):** tlačítko **⤢** v hlavičce chatu roztáhne okno na 70 % obrazovky, **⤡** ho vrátí zpět. Velikost se pamatuje na tomto zařízení. Na telefonu je chat přes celou obrazovku vždy.
+
 ## 17. Bezpečnost a soukromí
 
 - Prohlížeč neposílá do databáze žádné příkazy – vše jde přes server a je vázané na přihlášeného uživatele. Každá organizace vidí jen svá data.
