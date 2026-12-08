@@ -368,3 +368,33 @@ test('synchronizace s PéčeDoma (0.11.147): všechna volání PéčeDoma před 
     assert.equal(v.diagnozy.doPd, true); assert.equal(v.diagnozy.doKarty, true);
   } finally { globalThis.fetch = puvodni.fetch; config.partnerKlic = puvodni.klic; }
 });
+
+test('zpráva praktika bez jména (0.11.156): jen RČ v řádku s datem → smí do AI; pravidla čtou OA, FA a AA', async () => {
+  const { rozborZpravy, lokalniRozbor, zpravaBezJmenaPacienta } = await import('../src/ai.js');
+  const { anonymizuj } = await import('../src/anonym.js');
+  // smyšlené údaje ve stejné podobě jako zpráva z ordinace praktického lékaře
+  const t = '23.07.2024 07:46 Základní dg.: Vedlejší dg.: rč: 455101/1234\nKomplexní vyšetření v rámci prevence\nRA: v rodině trombofilie\nPA: OSVČ\nSA: ženatý\n'
+    + 'OA: Leidenská mutace\nHypertenze, monoterapie\nDyslipidémie, statin\nDle dok. negat. oGTT\nDiskopatie LS p\n2016 fraktura humeru LHK, OS\nNekuřák\n'
+    + 'FA: Sortis 20, Prestarium Neo 5, ANP (není absolutní indikace, flebolog uvádí "možno"), Detralex 1-2 denně\nAA: negat\nNO: bez zdrav.potíží, vstupní prohlídka.\n\n'
+    + 'Obj.: 179cm, 112,5kg v ord.\nMUDr. Martina Lékařská';
+  assert.equal(zpravaBezJmenaPacienta(t), true);
+  const a = anonymizuj(t, {});
+  assert.equal(a.blokovano, false); assert.doesNotMatch(a.text, /455101|1234|Lékařská/);
+  const r = await rozborZpravy(t, {}, { priBlokuLokalne: true });
+  assert.equal(r.aiBlokovano, false, 'zpráva bez jména se neblokuje');
+  assert.doesNotMatch(r.anonymniText, /455101/);
+  // jméno nebo štítek pacienta kdekoli → dál se blokuje
+  for (const zla of [t.replace('rč:', 'Jan Novák rč:'), t.replace('rč:', 'J4na T3st rč:'), t + '\nPacient: neuveden', t + '\nTrvalá adresa: Polní 12', t.replace('455101/1234', '455101/1234 Novák Jan'), 'Text bez rodného čísla']) {
+    assert.equal(zpravaBezJmenaPacienta(zla), false, zla.slice(0, 60));
+  }
+  assert.equal((await rozborZpravy(t.replace('rč:', 'J4na T3st rč:'), {}, { priBlokuLokalne: true })).aiBlokovano, true);
+  // rozbor podle pravidel: OA → diagnózy (bez historie s letopočtem a negativních nálezů), FA → léky, AA: negat → bez alergie
+  const l = lokalniRozbor(a.text);
+  assert.equal(l.dg, 'Leidenská mutace; Hypertenze, monoterapie; Dyslipidémie, statin; Diskopatie LS p');
+  assert.deepEqual(l.medikace, ['Sortis 20', 'Prestarium Neo 5', 'ANP (není absolutní indikace, flebolog uvádí "možno")', 'Detralex 1-2 denně']);
+  assert.equal(l.alergie, '');
+  assert.match(l.chybi[0], /osobní anamnézy/);
+  // zpráva s oddílem Dg. se nemění (OA se nepřidává)
+  assert.equal(lokalniRozbor('Dg.: C61 Zhoubný novotvar prostaty\nOA: Hypertenze\nFA: Sortis 20\nMedikace: Novalgin 500 mg 1-1-1').dg, 'C61 Zhoubný novotvar prostaty');
+  assert.deepEqual(lokalniRozbor('Dg.: C61\nFA: Sortis 20\nMedikace: Novalgin 500 mg 1-1-1').medikace, ['Novalgin 500 mg 1-1-1']);
+});

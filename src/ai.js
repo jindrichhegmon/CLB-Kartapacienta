@@ -139,7 +139,8 @@ function lekyRp(radky) {
 export function lokalniRozbor(t) {
   // 0.11.129: Medistar píše „Ter.: Chronická medikace: lék, lék…“ – zkratka před nadpisem se vynechá, samotné „Ter.:“ je Terapie
   const lines = t.split('\n').map((l) => l.trim()).map((l) => l.replace(new RegExp(`^Ter\\.\\s*:\\s*(?=[${VELKE}][^:]{2,40}:)`, 'i'), '').replace(/^Ter\.\s*:/i, 'Terapie:'));
-  const jeNadpis = (l) => new RegExp(`^[${VELKE}][^:]{2,40}:`).test(l) || /^(MUDr|MDDr|Mgr|Bc|PhDr|Ing|prim\.)\b/i.test(l) || /^-{2,}/.test(l) || /^Rp\.\s/.test(l);   // 0.11.137: „Rp.“ (předpis) ukončí seznam terapie
+  // 0.11.156: zkratky anamnézy (RA, PA, SA, OA, FA, AA, GA, NO) jsou taky nadpisy oddílů – dvě písmena obecné pravidlo nezachytí
+  const jeNadpis = (l) => new RegExp(`^[${VELKE}][^:]{2,40}:`).test(l) || /^(?:RA|PA|SA|OA|FA|AA|GA|EA|NO)\s*:/.test(l) || /^(MUDr|MDDr|Mgr|Bc|PhDr|Ing|prim\.)\b/i.test(l) || /^-{2,}/.test(l) || /^Rp\.\s/.test(l);   // 0.11.137: „Rp.“ (předpis) ukončí seznam terapie
   // jenKody: za textem na řádku nadpisu („Dg.: R52.1“) pokračují jen další řádky s kódem MKN, ne volný text zprávy
   const sekceOd = (i, { jenKody = false } = {}) => {
     const out = [];
@@ -171,14 +172,24 @@ export function lokalniRozbor(t) {
     .flatMap((l) => l.split(/[,;]\s*(?=[A-TV-Z]\d{2})/)).map((l) => l.trim().replace(/\.$/, '').replace(/^([a-tv-z])(?=\d{2}(?:\.\d)?(?:\s|$))/, (c) => c.toUpperCase()).replace(/^([A-TV-Z]\d{2}(?:\.\d{1,2})?)\s{2,}/, '$1 '))   // kód MKN velkým (OCR čte „c61“)
     .filter((l) => l && !prazdne(l));
   a.dg = dgVse.filter((x, i) => dgVse.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join('; ');
-  const al = t.match(/Alergie:\s*([^\n]+)/i); a.alergie = al ? al[1].trim() : '';
+  /* 0.11.156 (pokyn vlastníka 8. 12. 2026): zpráva praktického lékaře má „Základní dg.:“ prázdné a diagnózy pod „OA:“ (osobní anamnéza),
+     léky pod „FA:“ a alergie pod „AA:“. Když zpráva oddíl diagnóz nemá, opíšou se krátké řádky z OA – bez letopočtové historie
+     („2016 fraktura…“), návyků a negativních nálezů; lékař je před odesláním kontroluje. */
+  let dgZOa = false;
+  if (!a.dg) {
+    const oa = sekce(['oa:', 'oa :', 'osobní anamnéza:']).filter((l) => l.length <= 90 && !/^(?:19|20)\d{2}\b/.test(l) && !/\b(?:ne)?kuřák|kouří|alkohol|abusus|negat|bez\s|dle dok/i.test(l) && !prazdne(l)).map((l) => l.replace(/[.,;]$/, ''));
+    if (oa.length) { a.dg = oa.join('; '); dgZOa = true; }
+  }
+  const al = t.match(/Alergie:\s*([^\n]+)/i) || t.match(/^[ \t]*AA\s*:\s*([^\n]+)/m); a.alergie = al && !/^negat\w*\.?$|^0$|^neg\.?$/i.test(al[1].trim()) ? al[1].trim() : '';
   // léky: víc na řádku oddělených čárkou před názvem; řádky „při bolesti / v případě / SOS …“ jsou SOS medikace;
   // 0.11.122: Medistar dekurz – přednost má „Chronická terapie“ (Ter.: na konci zprávy), seznamy s pomlčkami
   const CHRON = ['chronická terapie', 'chronická medikace'];
-  const zdrojLeku = lines.some((l) => zacina(l, CHRON)) ? sekce(CHRON) : sekce(['medikace při propuštění', 'medikace', 'terapie']);
+  let zdrojLeku = lines.some((l) => zacina(l, CHRON)) ? sekce(CHRON) : sekce(['medikace při propuštění', 'medikace', 'terapie']);
+  if (!zdrojLeku.length) zdrojLeku = sekce(['fa:', 'fa :', 'farmakologická anamnéza:']);   // 0.11.156: léky pod „FA:“
   // 0.11.137: čárka odděluje lék i před názvem na konci řádku („Sortis 10 mg, Stacyl“) a před názvem malým písmenem („Nakom 5xdenně, chlorprotixen 0-0-1“)
   const ROZDEL = new RegExp(`,\\s*(?=(?:[${VELKE}][A-Za-z${VELKE}áčďéěíňóřšťúůýž]+|(?!(?:při|nejvýš|maximálně|max|dle|podle|nebo|ráno|večer|denně|týdně|obden|jinak|pouze)(?=[\\s,;.]|$))[a-záčďéěíňóřšťúůýž]{5,})(?:[\\s,;]|$))`);
-  const rozdel = (radky) => radky.flatMap((l) => l.split(ROZDEL)).map((l) => l.replace(/^[-–•*,\s]+/, '').replace(/[\s,;]+$/, '').trim()).filter((l) => l && !prazdne(l));
+  // 0.11.156: čárka uvnitř závorky lék nedělí („ANP (není absolutní indikace, flebolog uvádí možno)“)
+  const rozdel = (radky) => radky.flatMap((l) => l.replace(/\([^()]*\)/g, (z) => z.replace(/,/g, '\u0001')).split(ROZDEL)).map((l) => l.replace(/\u0001/g, ',')).map((l) => l.replace(/^[-–•*,\s]+/, '').replace(/[\s,;]+$/, '').trim()).filter((l) => l && !prazdne(l));
   const leky = rozdel(zdrojLeku);
   const jeSos = (l) => /^(při\s|v případě|dle potřeby|SOS\b)/i.test(l);
   // opioidy a analgetika: „Opioidy: …“ (Základní informace), „Analgetická terapie: …“, „Algeziologická terapie: …“ (Ter.:, i přes víc řádků);
@@ -235,6 +246,7 @@ export function lokalniRozbor(t) {
   if (!/opatrovník|určená osoba|zástupn/i.test(t)) a.chybi.push('Osoba pro zástupné rozhodování: zpráva ji neuvádí.');
   if (!a.funkce) a.chybi.push('Funkční stav: zpráva ho neuvádí.');
   if (!a.sos.length) a.chybi.push('SOS medikace: zpráva ji neuvádí.');
+  if (dgZOa) a.chybi.unshift('Diagnózy: zpráva nemá oddíl diagnóz – opsány jsou řádky z osobní anamnézy (OA), zkontrolujte je.');
   return a;
 }
 
@@ -242,6 +254,28 @@ export function lokalniRozbor(t) {
  * Rozbor zprávy. znamo = identifikátory pacienta z databáze (pokud už existuje).
  * Vrací { vysledek (s obnovenými hodnotami), anonymniText, pocetNahrad, blokovano, zdroj, model }.
  */
+/**
+ * 0.11.156 (pokyn vlastníka 8. 12. 2026): zpráva, která pacienta nejmenuje – jediný identifikátor je rodné číslo na řádku
+ * s datem a (prázdnými) poli diagnóz, např. „23.07.2024 07:46 Základní dg.: Vedlejší dg.: rč: 590406/1097“.
+ * Pak není jméno, které by šlo skrýt; rodné číslo a data skryje anonymizace a text smí do AI.
+ * Opatrně: stačí štítek pacienta nebo adresy kdekoli v textu, nebo jakékoli slovo s velkým písmenem na řádku s rodným číslem
+ * (i zkomolené OCR – „J4na T3st“), a platí dál pravidlo 0.11.134: do AI nic.
+ */
+export function zpravaBezJmenaPacienta(text) {
+  const t = String(text || '');
+  if (/Pacient(?:ka)?\s*:|Jméno a příjmení|adresa\s*:|Bydliště|\bTEL\.?\s*:/i.test(t)) return false;
+  const reRc = /(?<!\d)\d{6}\s?\/\s?\d{3,4}(?!\d)/g;
+  const radky = t.split('\n').filter((l) => l.search(reRc) >= 0);
+  if (!radky.length) return false;
+  return radky.every((l) => {
+    const zbytek = l.replace(reRc, ' ')
+      .replace(/(?:Základní|Vedlejší|Hlavní|Ostatní|Další)\s+(?:dg|diagn[óo]z[ay])\.?\s*:?/gi, ' ')
+      .replace(/(?:^|\s)(?:Dg\.?|Rodné číslo|Číslo pojištěnce|ZP)\s*:/gi, ' ')
+      .replace(new RegExp(`(?:^|\\s)${RE_STITEK_RC}(?=\\s|$)`, 'gi'), ' ');
+    return !/(?<![\p{L}\d])\p{Lu}[\p{L}\d]/u.test(zbytek);
+  });
+}
+
 export async function rozborZpravy(text, znamo = {}, { priBlokuLokalne = false } = {}) {
   // 0.11.129: identita z hlavičky zprávy (jméno, RČ, adresa, telefon) – čte ji server; co z ní není známo z databáze,
   // doplní se do anonymizace, aby se skrylo i u pacienta, který v Kartě ještě není
@@ -250,7 +284,8 @@ export async function rozborZpravy(text, znamo = {}, { priBlokuLokalne = false }
     datumNarozeni: znamo.datumNarozeni || identita.datumNarozeni, adresa: znamo.adresa || identita.adresa, telefony: [...(znamo.telefony || []), ...(identita.telefon ? [identita.telefon] : [])] };
   const a = anonymizuj(text, z);
   // 0.11.134: zpráva má hlavičku pacienta nebo rodné číslo, ale jméno z ní neznáme (ani z Karty) → nelze ověřit, že je skryté; do AI nic
-  if (!z.prijmeni && (new RegExp(`${RE_STITEK_RC}\\s*\\d{6}|(?<!\\d)\\d{6}\\s?\\/\\s?\\d{3,4}(?!\\d)`).test(text) || /Pacient(?:ka)?\s*:|Jméno a příjmení/i.test(text))) {
+  // 0.11.156: výjimka – zpráva pacienta vůbec nejmenuje (zpravaBezJmenaPacienta)
+  if (!z.prijmeni && !zpravaBezJmenaPacienta(text) && (new RegExp(`${RE_STITEK_RC}\\s*\\d{6}|(?<!\\d)\\d{6}\\s?\\/\\s?\\d{3,4}(?!\\d)`).test(text) || /Pacient(?:ka)?\s*:|Jméno a příjmení/i.test(text))) {
     a.blokovano = true; a.zbytky = [...a.zbytky, 'jméno pacienta se z hlavičky zprávy nepodařilo přečíst'];
   }
   if (a.blokovano && !priBlokuLokalne) {
