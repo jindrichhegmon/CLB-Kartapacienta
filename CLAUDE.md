@@ -7,6 +7,9 @@
 - Do DB jen přes `vTenantu(tenant, q => …)` z `src/db.js`. `'*'` jen ve správě tenantů a migracích. Žádné SQL z prohlížeče.
 - Deník a audit log jsou jen pro doplňování. Plán péče = nová verze, nikdy UPDATE.
 - Do AI nikdy neposílat identitu pacienta – vždy přes `rozborZpravy()` (`src/ai.js` → `src/anonym.js`). Po úpravě anonymizace spustit `npm test`.
+  Od 0.11.156 (pokyn vlastníka 8. 12. 2026): zpráva, která pacienta **nejmenuje** (jen rodné číslo na řádku s datem a poli diagnóz, žádný
+  štítek pacienta ani adresy – `zpravaBezJmenaPacienta()`), smí do AI po skrytí rodného čísla; jakékoli slovo s velkým písmenem na řádku
+  s rodným číslem ji dál blokuje. Rozbor podle pravidel čte i zkratky anamnézy: diagnózy z „OA:“ (když chybí oddíl Dg.), léky z „FA:“, alergie z „AA:“.
 - Standard aplikací jako PéčeDoma: 📖 nápověda s obrázky, 💬 chat nad ní a 🎨 vzhled (`public/shared/kp-napoveda.js`). Od 0.11.153 má chat hlas
   jako PéčeDoma (🎙 diktování rozpoznáváním řeči prohlížeče, 🔊 čtení; dotaz s `hlasem: true` dostane krátkou odpověď, `POKYN_HLASEM`)
   a jde roztáhnout na 70 % obrazovky (⤢). Od 0.11.154 (pokyn vlastníka: okopírovat z nápovědy Ordinace) čte odpovědi hlas ze serveru

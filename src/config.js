@@ -81,7 +81,7 @@ export const config = {
   prukazOvereniToken: env('KP_PRUKAZ_OVERENI_TOKEN'),
   // kam se zapisuje spotřeba (jeden řádek JSON na rozbor); složka data/zprava se při nasazení nemaže (deploy/vps-deploy.sh)
   zpravaData: env('KP_ZPRAVA_DATA', 'data/zprava'),
-  verze: '0.11.155',
+  verze: '0.11.156',
 };
 
 export function zkontrolujKonfiguraci() {
