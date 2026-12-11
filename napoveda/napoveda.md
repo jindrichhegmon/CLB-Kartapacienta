@@ -630,7 +630,7 @@ Po odemknutí jsou dlaždice **Karta, Diagnóza, Plán, Léky, Interní poznámk
 
 ![Zamčený telefon – zápis návratu z nemocnice bez PINu](/napoveda/img/k-navrat-zamceno.png)
 
-**Zhoršení stavu – jen na zamčeném telefonu** (od 0.11.157; po odemknutí dlaždice Zhoršení není): pod zápisem výjezdu ZZS je panel **Zhoršení stavu – zápis** – stejný průvodce jako v dlaždici Zhoršení (co pozoruji, co jsem udělal(a), komu jsem volal(a)) a navíc **své jméno a kdo jste** (povinné). Když zhoršení probíhá, je v panelu místo průvodce tlačítko **Stav stabilizován**: vyplňte jméno a zhoršení se ukončí. Oba zápisy jdou bez PINu, v deníku jsou označené jako *neověřené*. Dole na zamčené kartě je i panel **Předchozí zhoršení**.
+**Zhoršení stavu – jen na zamčeném telefonu** (od 0.11.157; po odemknutí dlaždice Zhoršení není): pod zápisem výjezdu ZZS je panel **Zhoršení stavu – zápis** – stejný průvodce jako v dlaždici Zhoršení (co pozoruji, co jsem udělal(a), komu jsem volal(a)) a navíc **své jméno a kdo jste** (povinné). Když zhoršení probíhá, je v panelu místo průvodce tlačítko **Stav stabilizován**: vyplňte jméno a zhoršení se ukončí. Oba zápisy jdou bez PINu, v deníku jsou označené jako *neověřené*. Po stabilizaci ukazuje panel zelený pruh **Stav stabilizován** a tlačítko **Další zhoršení**, které průvodce otevře znovu. Panel **Průkazy v tomto telefonu** (přidání dalšího pacienta) je úplně dole.
 
 - **Poznámky pacienta** – přání a hodnoty, poznámky a otázky, které pacient dříve poslal z aplikace Můj průkaz (zrušená v 0.11.111); jen ke čtení.
 

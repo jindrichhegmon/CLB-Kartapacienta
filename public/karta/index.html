@@ -42,6 +42,7 @@ let D = null;                 // vybraný průkaz: { tenant, token, tajemstvi, z
 let U = { role: null, jmeno: '', posledni: 0 };   // odemčení (jen v paměti)
 let instalace = null;   // Android/Chrome: nabídka „Přidat na plochu“ (beforeinstallprompt); iPhone má v Safari vlastní návod
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalace = e; const b = $('p_inst'); if (b) b.style.display = ''; });
+let zhDalsi = false;   // 0.11.157: zamčená karta – po stabilizaci znovu otevřený průvodce zhoršení
 let tab = 'karta', syncBezi = false, chybaSync = '', prenosKod = null;   // prenosKod: starý telefon právě ukazuje QR pro výměnu telefonu
 /* 0.11.92: NÁHLED pro centrálu (/karta/?nahled=1 v rámečku): kartu pošle centrála (postMessage), odemyká se volbou role bez PINu,
    zápisy jdou jen do paměti náhledu a nic se neodesílá na server ani neukládá do telefonu. */
@@ -249,9 +250,8 @@ function kresli() {
         <div class="field"><label>Poznámka (volitelně)</label><input id="nv_pozn" placeholder="stav po návratu, co předala nemocnice…"></div>
         <button class="btn primary" id="btnNavrat">Zapsat návrat z nemocnice</button>
         <div class="note">Bez PINu – pro toho, kdo pacienta přivezl nebo převzal (rodina, sanitka, sestra). Hospic a lékař plánu zápis uvidí v deníku (označený jako neověřený); u pacienta propojeného s PéčeDoma i tam.</div></div></details>
-      <div class="panel"><div class="panel-h"><h2>Průkazy v tomto telefonu</h2><span class="chip">${KARTY.length}</span></div><div class="form" style="padding:14px"><div class="quick"><button class="btn primary" id="t_pridat">Přidat dalšího pacienta do telefonu</button>${KARTY.length > 1 ? '<button class="btn" id="t_jiny">Jiný pacient v tomto telefonu</button>' : ''}</div><div class="note">Jeden telefon může mít průkazy více pacientů (např. manželé, domov seniorů). Nový pacient se spáruje QR kódem nebo odkazem z centrální aplikace (u pacienta Telefon a PINy); stávající průkazy zůstanou. Odebrat průkaz z telefonu může tým po odemknutí v dlaždici Tým.</div></div></div>
       ${zzsHistorieHTML(denik)}
-      ${zhorseniHistorieHTML(denik)}`;
+      <div class="panel"><div class="panel-h"><h2>Průkazy v tomto telefonu</h2><span class="chip">${KARTY.length}</span></div><div class="form" style="padding:14px"><div class="quick"><button class="btn primary" id="t_pridat">Přidat dalšího pacienta do telefonu</button>${KARTY.length > 1 ? '<button class="btn" id="t_jiny">Jiný pacient v tomto telefonu</button>' : ''}</div><div class="note">Jeden telefon může mít průkazy více pacientů (např. manželé, domov seniorů). Nový pacient se spáruje QR kódem nebo odkazem z centrální aplikace (u pacienta Telefon a PINy); stávající průkazy zůstanou. Odebrat průkaz z telefonu může tým po odemknutí v dlaždici Tým.</div></div></div>`;
   } else {
     // 0.11.33: Interní poznámky (deník týmu) jsou jen pro tým – rodina dlaždici nevidí (zhoršení se zapisuje na zamčené kartě)
     if (U.role === 'rodina' && tab === 'denik') tab = 'karta';
@@ -395,6 +395,11 @@ function denikHTML(denik) {
 function zhorseniHTML(b, zh, { zamceno = false } = {}) {
   const first = (b.kontakty || []).find((k) => /hospic/i.test(k.jmeno)) || (b.kontakty || []).find((k) => k.skupina === 'pecuje');
   const stab = zh ? `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button></div>` : '';
+  // zhoršení se může stabilizovat a pak zase zhoršit: po stabilizaci je průvodce schovaný za tlačítkem Další zhoršení
+  const krize = (b.denik || []).concat(D ? D.fronta : []).filter((e) => e.typ === 'Zhoršení stavu' || e.typ === 'Stav stabilizován').sort((x, y) => String(x.cas).localeCompare(String(y.cas)));
+  const stabil = !zh && krize.length && krize[krize.length - 1].typ === 'Stav stabilizován' ? krize[krize.length - 1] : null;
+  if (zamceno && stabil && !zhDalsi) return `<div class="panel" id="zh_panel"><div class="panel-h"><h2>Zhoršení stavu – zápis</h2><span class="chip ok">stabilizováno</span></div><div class="form" style="padding:14px">
+      <div class="banner ok">Stav stabilizován ${esc(fmtDT(stabil.cas))} · ${esc(stabil.autor || '')}.<button class="btn sm crit" id="btnDalsiZh">Další zhoršení</button></div></div></div>`;
   if (zamceno) return `<div class="panel" id="zh_panel"><div class="panel-h"><h2>Zhoršení stavu – zápis</h2>${zh ? '<span class="chip crit">probíhá</span>' : ''}</div><div class="form" style="padding:14px">
       ${zh ? `${stab}<div class="field"><label>Vaše jméno a kdo jste *</label><input id="z_kdo" placeholder="např. Jana Nováková, dcera" autocomplete="name"></div>
       <div class="note">Když se stav zklidnil, vyplňte své jméno a klepněte na <b>Stav stabilizován</b> – zhoršení se tím ukončí.</div>` : `
@@ -567,14 +572,6 @@ async function videoAkce(akce) {
 
 /* 0.11.50: předchozí výjezdy ZZS u tohoto pacienta – vidí je posádka bez přihlášení (co se řešilo minule, čím to skončilo);
    zdroj je deník (posledních 100 zápisů v telefonu, včetně těch, které ještě čekají na odeslání) */
-/* 0.11.157: předchozí zhoršení a jejich ukončení – na zamčené kartě stejně jako předchozí výjezdy ZZS */
-function zhorseniHistorieHTML(denik) {
-  const z = (denik || []).filter((e) => e.typ === 'Zhoršení stavu' || e.typ === 'Stav stabilizován');
-  const poslednich = z.slice(-5), starsi = z.slice(0, -5);
-  return `<div class="panel"><div class="panel-h"><h2>Předchozí zhoršení</h2><span class="chip ${z.length ? 'crit' : ''}">${z.filter((e) => e.typ === 'Zhoršení stavu').length}</span></div>
-    ${z.length ? `<div style="padding:4px 14px 10px">${KP.denikSeznam(poslednich, { role: false })}${starsi.length ? `<details class="vysv"><summary>Starší zápisy <span class="chip">${starsi.length}</span></summary><div class="vysv-b">${KP.denikSeznam(starsi, { role: false })}</div></details>` : ''}</div>`
-      : '<div class="muted" style="padding:12px 14px">U tohoto pacienta zatím žádné zhoršení zapsané není.</div>'}</div>`;
-}
 function zzsHistorieHTML(denik) {
   const vyjezdy = (denik || []).filter((e) => e.typ === 'Výjezd ZZS');
   const poslednich = vyjezdy.slice(-5), starsi = vyjezdy.slice(0, -5);
@@ -626,6 +623,7 @@ function bind() {
       const nv = typ === KP.NAVRAT; $('nv_pole').hidden = !nv; $('d_txt_l').textContent = nv ? 'Poznámka (volitelně)' : 'Text'; }));
     on('btnAddD', () => { const nv = typ === KP.NAVRAT; const t = nv ? KP.navratText($('d_txt').value.trim()) : $('d_txt').value.trim(); if (!t) return toast('Napište text zápisu'); pridejZapis(typ, t, U.role, U.jmeno); toast(navigator.onLine ? (nv ? 'Návrat z nemocnice zapsán' : 'Zapsáno') : 'Zapsáno – odešle se po připojení'); });
   }
+  on('btnDalsiZh', () => { zhDalsi = true; kresli(); if ($('zh_panel')) $('zh_panel').scrollIntoView({ block: 'start' }); });
   on('btnZ', () => {
     const pick = (id) => [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
     const sym = pick('z_sym'), akce = pick('z_akce'), vol = pick('z_vol'), pozn = $('z_pozn').value.trim();
@@ -633,12 +631,12 @@ function bind() {
     const kdo = U.role ? U.jmeno : ($('z_kdo') ? $('z_kdo').value.trim() : '');
     if (!U.role && kdo.length < 3) { $('z_kdo').focus(); return toast('Vyplňte své jméno a kdo jste'); }
     pridejZapis('Zhoršení stavu', `Pozorováno: ${[...sym, pozn].filter(Boolean).join(', ')}. Provedeno: ${akce.join(', ') || 'nic'}. Voláno: ${vol.join(', ') || 'zatím nikdo'}.`, U.role || 'predani', kdo);
-    tab = 'karta'; toast('Zhoršení zapsáno, karta aktualizována'); kresli();
+    zhDalsi = false; tab = 'karta'; toast('Zhoršení zapsáno, karta aktualizována'); kresli();
   });
   on('btnStab', () => {
     const kdo = U.role ? U.jmeno : ($('z_kdo') ? $('z_kdo').value.trim() : '');
     if (!U.role && kdo.length < 3) { if ($('z_kdo')) $('z_kdo').focus(); return toast('Vyplňte své jméno a kdo jste'); }
-    pridejZapis('Stav stabilizován', 'Stav stabilizován, zhoršení ukončeno.', U.role || 'predani', kdo); toast('Zhoršení ukončeno');
+    zhDalsi = false; pridejZapis('Stav stabilizován', 'Stav stabilizován, zhoršení ukončeno.', U.role || 'predani', kdo); toast('Zhoršení ukončeno');
   });
 }
 
