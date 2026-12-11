@@ -2011,9 +2011,9 @@ central.post('/uzivatel', sUzivatelem(async (q, s, req) => {
   return { heslo };
 }, { admin: true }));
 
-// 0.11.157: Správa → Telefony ukazuje i číslo přiděleného telefonu (z.Telefon)
+// 0.11.157: Správa → Telefony ukazuje i číslo přiděleného telefonu (z.Telefon) a jméno pacienta (jen správce – celá organizace)
 central.get('/zarizeni', sUzivatelem(async (q) => ({
-  zarizeni: await q.all(`SELECT z.ZarizeniID AS id, z.Stitek AS stitek, z.Telefon AS telefon, z.Stav AS stav, p.KodPrukazu AS kod, p.PacientID AS pacientId, CONVERT(char(16), z.Sparovano, 120) AS sparovano,
+  zarizeni: await q.all(`SELECT z.ZarizeniID AS id, z.Stitek AS stitek, z.Telefon AS telefon, z.Stav AS stav, p.KodPrukazu AS kod, p.PacientID AS pacientId, p.Prijmeni AS prijmeni, p.Jmeno AS jmeno, p.Stav AS pacStav, CONVERT(char(16), z.Sparovano, 120) AS sparovano,
       CONVERT(char(16), z.PosledniSync, 120) AS sync, z.Baterie AS baterie, z.VerzeAplikace AS verze, z.DelkaFronty AS fronta, z.VerzePlanuVZarizeni AS verzePlanu, z.Rezim AS rezim
     FROM dbo.A_KP_Zarizeni z LEFT JOIN dbo.A_KP_Pacient p ON p.PacientID = z.PacientID ORDER BY CASE z.Stav WHEN 'SPAROVANO' THEN 0 ELSE 1 END, z.PosledniSync DESC`),
 }), { admin: true }));
