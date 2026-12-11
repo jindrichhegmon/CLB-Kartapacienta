@@ -331,6 +331,7 @@ Panel **📞 Linka paliativní podpory** v záložce Telefon a PINy ukazuje vše
 
 - **Aktivovat** zaregistruje číslo k lince, **Deaktivovat** registraci zruší (obojí s potvrzením). Mění lékař nebo garant, ostatní v týmu stav jen vidí.
 - Registrace se zapisuje do **PéčeDoma** – je to stejný seznam, jaký ukazuje filtr 📞 Linka v Klientech a zelený pruh „registrován k lince ✓“ v Datech klienta. Číslo registrované už z PéčeDoma má poznámku „z PéčeDoma“.
+- **Po odebrání karty z telefonu** (vrácení nebo zablokování telefonu, deaktivace telefonu, nové číslo telefonu s kartou, uzavření průkazu) se registrace toho čísla k lince **zruší sama**, aby se na lince dál nehlásilo jméno pacienta, který v telefonu už není. Když do stejného telefonu nahrajete kartu jiného pacienta, číslo u něj **aktivujte znovu** – na lince se pak hlásí jeho jméno.
 - Každá změna se zapíše do deníku pacienta (Systém) a do logu přístupů.
 - Linka je jen v PéčeDoma Centra LB; v organizaci napojené na PéčeDoma Plus je panel jen informativní.
 
