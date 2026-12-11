@@ -394,12 +394,15 @@ function denikHTML(denik) {
    (Stav stabilizován) bez PINu; zápis má roli „predani“ (bez přihlášení), je neověřený a jméno je povinné. Po odemknutí dlaždice Zhoršení ani pruh nejsou. */
 function zhorseniHTML(b, zh, { zamceno = false } = {}) {
   const first = (b.kontakty || []).find((k) => /hospic/i.test(k.jmeno)) || (b.kontakty || []).find((k) => k.skupina === 'pecuje');
-  const stab = zh ? `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button>${zamceno ? '<button class="btn sm crit" id="btnDalsiZh">Další zhoršení</button>' : ''}</div>` : '';
+  // tlačítka na zamčené kartě vycentrovaná pod textem (pokyn vlastníka 11. 12. 2026)
+  const ZH_TL = 'display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:100%';
+  const stab = zh ? (zamceno ? `<div class="banner crit" style="justify-content:center;text-align:center">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<div style="${ZH_TL}"><button class="btn sm" id="btnStab" style="margin:0">Stav stabilizován</button><button class="btn sm crit" id="btnDalsiZh" style="margin:0">Další zhoršení</button></div></div>`
+    : `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button></div>`) : '';
   // zhoršení se může stabilizovat a pak zase zhoršit: po stabilizaci je průvodce schovaný za tlačítkem Další zhoršení
   const krize = (b.denik || []).concat(D ? D.fronta : []).filter((e) => e.typ === 'Zhoršení stavu' || e.typ === 'Stav stabilizován').sort((x, y) => String(x.cas).localeCompare(String(y.cas)));
   const stabil = !zh && krize.length && krize[krize.length - 1].typ === 'Stav stabilizován' ? krize[krize.length - 1] : null;
   if (zamceno && stabil && !zhDalsi) return `<div class="panel" id="zh_panel"><div class="panel-h"><h2>Zhoršení stavu – zápis</h2><span class="chip ok">stabilizováno</span></div><div class="form" style="padding:14px">
-      <div class="banner ok">Stav stabilizován ${esc(fmtDT(stabil.cas))} · ${esc(stabil.autor || '')}.<button class="btn sm crit" id="btnDalsiZh">Další zhoršení</button></div></div></div>`;
+      <div class="banner ok" style="justify-content:center;text-align:center">Stav stabilizován ${esc(fmtDT(stabil.cas))} · ${esc(stabil.autor || '')}<div style="${ZH_TL}"><button class="btn sm crit" id="btnDalsiZh" style="margin:0">Další zhoršení</button></div></div></div></div>`;
   if (zamceno) return `<div class="panel" id="zh_panel"><div class="panel-h"><h2>Zhoršení stavu – zápis</h2>${zh ? '<span class="chip crit">probíhá</span>' : ''}</div><div class="form" style="padding:14px">
       ${zh && !zhDalsi ? `${stab}<div class="field"><label>Vaše jméno a kdo jste *</label><input id="z_kdo" placeholder="např. Jana Nováková, dcera" autocomplete="name"></div>
       <div class="note">Když se stav zklidnil, vyplňte své jméno a klepněte na <b>Stav stabilizován</b> – zhoršení se tím ukončí. Když se stav dál horší, klepněte na <b>Další zhoršení</b> a zapište, co se děje.</div>` : `
