@@ -2540,11 +2540,22 @@ async function spravaUziv() {
   bindHledani('uziv', '#sbody tbody tr');
   document.querySelectorAll('#sbody tr[data-id]').forEach((r) => (r.onclick = () => form(uzivatele.find((u) => u.id === Number(r.dataset.id)))));
 }
+/* 0.11.157 (pokyn vlastníka 11. 12. 2026): Telefony – třídění klepnutím na záhlaví sloupce (znovu = opačně); hledání filtruje všechny sloupce */
+const ZAR_SLOUPCE = [['telefon', 'Telefon'], ['cislo', 'Číslo telefonu'], ['pacient', 'Pacient'], ['stav', 'Stav'], ['sync', 'Poslední spojení'], ['baterie', 'Baterie'], ['verzePlanu', 'Verze plánu'], ['fronta', 'Fronta']];
+const ZAR_KLIC = { telefon: (z) => z.stitek || '#' + String(z.id).padStart(8, '0'), cislo: (z) => z.telefon || '', pacient: (z) => z.kod || '', stav: (z) => z.stav || '', sync: (z) => z.sync || '', baterie: (z) => (z.baterie == null ? -1 : Number(z.baterie)), verzePlanu: (z) => (z.verzePlanu == null ? -1 : Number(z.verzePlanu)), fronta: (z) => Number(z.fronta || 0) };
+S.zarRaz = S.zarRaz || { k: '', smer: 1 };
+function serazeneZar(zarizeni) {
+  const f = ZAR_KLIC[S.zarRaz.k]; if (!f) return zarizeni;
+  return [...zarizeni].sort((x, y) => { const a = f(x), b = f(y); const c = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'cs', { numeric: true }); return c * S.zarRaz.smer; });
+}
 async function spravaZar() {
   const { zarizeni } = await C('/zarizeni');
-  $('sbody').innerHTML = `<div class="panel"><div class="panel-h"><h2>Telefony</h2>${hledatHTML('zar', 'Hledat pacienta, číslo…')}<span class="chip">${zarizeni.filter((z) => z.stav === 'SPAROVANO').length} u pacientů</span></div><div class="tblwrap"><table class="tbl hover"><thead><tr><th>Telefon</th><th>Číslo telefonu</th><th>Pacient</th><th>Stav</th><th>Poslední spojení</th><th>Baterie</th><th>Verze plánu</th><th>Fronta</th></tr></thead><tbody>${zarizeni.map((z) => `<tr data-p="${z.pacientId || ''}"><td>${esc(z.stitek || '#' + z.id)}${z.rezim === 'PACIENT' ? ' <span class="chip vio">Můj průkaz</span>' : ''}<div class="lbl">${esc(z.verze || '')}</div></td><td class="mono" style="white-space:nowrap">${esc(z.telefon || '—')}</td><td class="mono">${esc(z.kod || '—')}</td><td><span class="chip ${z.stav === 'SPAROVANO' ? 'ok' : z.stav === 'ZABLOKOVANO' ? 'crit' : ''}">${esc(z.stav.toLowerCase())}</span></td><td class="mono" style="font-size:12px">${esc(fmtDT(z.sync))}</td><td>${z.baterie != null ? baterieHTML(z.baterie) : '—'}</td><td>${z.verzePlanu ? 'v' + z.verzePlanu : '—'}</td><td>${z.fronta || 0}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Žádné telefony.</td></tr>'}</tbody></table></div></div>`;
-  document.querySelectorAll('#sbody tr[data-p]').forEach((r) => { if (r.dataset.p) r.onclick = () => otevri(Number(r.dataset.p), 'telefon'); });
+  const kresli = () => {
+  $('sbody').innerHTML = `<div class="panel"><div class="panel-h"><h2>Telefony</h2>${hledatHTML('zar', 'Hledat pacienta, číslo…')}<span class="chip">${zarizeni.filter((z) => z.stav === 'SPAROVANO').length} u pacientů</span></div><div class="tblwrap"><table class="tbl hover"><thead><tr>${ZAR_SLOUPCE.map(([k, n]) => `<th data-raz="${k}" style="cursor:pointer;user-select:none;white-space:nowrap" title="Seřadit">${n}${S.zarRaz.k === k ? (S.zarRaz.smer > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${serazeneZar(zarizeni).map((z) => `<tr data-p="${z.pacientId || ''}"><td>${esc(z.stitek || '#' + z.id)}${z.rezim === 'PACIENT' ? ' <span class="chip vio">Můj průkaz</span>' : ''}<div class="lbl">${esc(z.verze || '')}</div></td><td class="mono" style="white-space:nowrap">${esc(z.telefon || '—')}</td><td class="mono">${esc(z.kod || '—')}</td><td><span class="chip ${z.stav === 'SPAROVANO' ? 'ok' : z.stav === 'ZABLOKOVANO' ? 'crit' : ''}">${esc(z.stav.toLowerCase())}</span></td><td class="mono" style="font-size:12px">${esc(fmtDT(z.sync))}</td><td>${z.baterie != null ? baterieHTML(z.baterie) : '—'}</td><td>${z.verzePlanu ? 'v' + z.verzePlanu : '—'}</td><td>${z.fronta || 0}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Žádné telefony.</td></tr>'}</tbody></table></div></div>`;  document.querySelectorAll('#sbody tr[data-p]').forEach((r) => { if (r.dataset.p) r.onclick = () => otevri(Number(r.dataset.p), 'telefon'); });
+  document.querySelectorAll('#sbody th[data-raz]').forEach((th) => (th.onclick = () => { const k = th.dataset.raz; S.zarRaz = S.zarRaz.k === k ? { k, smer: -S.zarRaz.smer } : { k, smer: 1 }; kresli(); }));
   bindHledani('zar', '#sbody tbody tr');
+  };
+  kresli();
 }
 async function spravaAudit() {
   const { audit, ai } = await C('/audit');
