@@ -29,7 +29,7 @@
  *  - krizová karta bez přihlášení (ZZS), pečující PINem, lékař kódem z centrální aplikace (obojí ověřeno offline)
  *  - zápisy bez signálu čekají ve frontě, odešlou se při nejbližším připojení; plán jen ze serveru
  */
-const APP_VERZE = 'karta-0.2.0';
+const APP_VERZE = 'karta-0.2.1';
 const { esc, toast, modal, closeModal, fmtD, fmtDT, CILE } = KP;
 const $ = (id) => document.getElementById(id);
 // Telefon může nést více průkazů (např. telefon sestry / domova s více pacienty).
@@ -141,7 +141,7 @@ async function sync({ tichy = true } = {}) {
   } finally { syncBezi = false; if (!prenosKod) kresli(); }
 }
 function pridejZapis(typ, text, role, autor) {
-  const e = { uuid: KP.uuid(), typ, text, role, autor, cas: KP.casLokalni(), overeno: role !== 'zzs', cekaNaOdeslani: true };
+  const e = { uuid: KP.uuid(), typ, text, role, autor, cas: KP.casLokalni(), overeno: role !== 'zzs' && role !== 'nepr', cekaNaOdeslani: true };
   D.fronta.push(e);
   uloz(); kresli(); sync();
 }
@@ -153,7 +153,7 @@ setInterval(() => { if (U.role && !prenosKod && Date.now() - U.posledni > ZAMEK_
 function zamkni() { U = { role: null }; tab = 'karta'; closeModal(); kresli(); }
 
 /* ---------------- vykreslení ---------------- */
-const ROLE_NAZ = { lekar: 'lékař', sestra: 'sestra', rodina: 'rodina', hospic: 'hospic', pl: 'praktický lékař', zzs: 'ZZS' };
+const ROLE_NAZ = { lekar: 'lékař', sestra: 'sestra', rodina: 'rodina', hospic: 'hospic', pl: 'praktický lékař', zzs: 'ZZS', nepr: 'bez přihlášení' };
 function stariSync() { if (!D || !D.posledniSync) return Infinity; return Date.now() - new Date(D.posledniSync).getTime(); }
 function textStari() {
   const ms = stariSync(); if (ms === Infinity) return 'nikdy';
@@ -190,6 +190,7 @@ function kresli() {
   if (!U.role) {
     html += `<div class="lockbar">${KP.ICON.zamek} Zamčeno – bez přihlášení je vidět jen krizová karta.</div>
       ${KP.kartaHTML(bb, { tlacitka: '<button class="btn" id="unCarer">Jsem pečující</button><button class="btn primary" id="unDoc">Jsem lékař</button>' })}
+      ${zhorseniHTML(b, zh, { zamceno: true })}
       <div class="panel"><div class="panel-h"><h2>Výjezd ZZS</h2></div><div class="form" style="padding:14px">
         <div class="field"><label>Výsledek zásahu</label><select id="zzs_v"><option>ošetřen, ponechán na místě</option><option>konzultováno s lékařem plánu, bez transportu</option><option>transport do nemocnice</option><option>konstatováno úmrtí</option></select></div>
         <div class="field"><label>Posádka / poznámka</label><input id="zzs_p" placeholder="např. RZP Zlín 12"></div>
@@ -229,16 +230,18 @@ function denikHTML(denik) {
       <div class="note">Funguje i bez signálu – zápis se odešle při nejbližším připojení. Zápisy nelze mazat ani měnit.</div></div></div>
     ${KP.denikHTML(denik)}`;
 }
-function zhorseniHTML(b, zh) {
+function zhorseniHTML(b, zh, { zamceno = false } = {}) {
   const first = (b.kontakty || []).find((k) => /hospic/i.test(k.jmeno)) || (b.kontakty || []).find((k) => k.skupina === 'pecuje');
-  return `<div class="panel"><div class="panel-h"><h2>Průvodce: co se děje</h2></div><div class="form" style="padding:14px">
+  return `<div class="panel"><div class="panel-h"><h2>${zamceno ? 'Zhoršení stavu' : 'Průvodce: co se děje'}</h2>${zamceno && zh ? '<span class="chip crit">probíhá</span>' : ''}</div><div class="form" style="padding:14px">
       <div class="field"><label>1. Co pozoruji</label><div class="checks" id="z_sym">${['dušnost', 'bolest', 'neklid / zmatenost', 'horečka', 'nepřijímá tekutiny', 'pád', 'porucha vědomí', 'krvácení'].map((s) => `<label><input type="checkbox" value="${s}">${s}</label>`).join('')}</div><input id="z_pozn" placeholder="doplnění vlastními slovy" style="margin-top:6px;border:1px solid var(--line);border-radius:11px;padding:10px"></div>
       <div class="field"><label>2. Co jsem už udělal(a)</label><div class="checks" id="z_akce">${['podán SOS lék', 'poloha / kyslík', 'zklidnění, přítomnost', 'změřeny funkce'].map((s) => `<label><input type="checkbox" value="${s}">${s}</label>`).join('')}</div></div>
       <div class="field"><label>3. Komu jsem volal(a)</label><div class="checks" id="z_vol">${['hospic', 'lékař plánu', 'praktický lékař', 'rodina / zástupce', '155'].map((s) => `<label><input type="checkbox" value="${s}">${s}</label>`).join('')}</div></div>
-      <button class="btn crit" id="btnZ">Zapsat zhoršení a zobrazit na kartě</button></div></div>
+      ${zamceno ? '<div class="field"><label>Kdo zapisuje</label><input id="z_kdo" placeholder="např. soused, pečovatelka"></div>' : ''}
+      <button class="btn crit" id="btnZ">Zapsat zhoršení a zobrazit na kartě</button>
+      ${zamceno ? '<div class="note">Zhoršení může zapsat kdokoli u pacienta i bez přihlášení. Hospic a lékař plánu ho uvidí v deníku (označeno jako neověřené). Ukončit zhoršení může přihlášený pečující, lékař nebo výjezd ZZS.</div>' : ''}</div></div>
     ${first ? `<a class="btn block primary" href="tel:${esc(String(first.tel).replace(/\s/g, ''))}">Volat: ${esc(first.jmeno)} · ${esc(first.tel)}</a>` : ''}
     <div class="note"><b>SOS léky:</b> ${esc(((b.plan && b.plan.data.sos) || []).join('; ') || 'neuvedeny')}</div>
-    ${zh ? `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button></div>` : ''}`;
+    ${zh && !zamceno ? `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button></div>` : ''}`;
 }
 function kontaktyHTML(b) {
   const sk = [['rozhoduje', 'Rozhoduje (zástupce, opatrovník)', 'crit'], ['informovat', 'Informovat', 'acc'], ['pecuje', 'Pečuje', 'ok']];
@@ -277,7 +280,8 @@ function bind() {
     const pick = (id) => [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
     const sym = pick('z_sym'), akce = pick('z_akce'), vol = pick('z_vol'), pozn = $('z_pozn').value.trim();
     if (!sym.length && !pozn) return toast('Vyberte, co pozorujete');
-    pridejZapis('Zhoršení stavu', `Pozorováno: ${[...sym, pozn].filter(Boolean).join(', ')}. Provedeno: ${akce.join(', ') || 'nic'}. Voláno: ${vol.join(', ') || 'zatím nikdo'}.`, U.role, U.jmeno);
+    const kdo = $('z_kdo') ? $('z_kdo').value.trim() : '';
+    pridejZapis('Zhoršení stavu', `Pozorováno: ${[...sym, pozn].filter(Boolean).join(', ')}. Provedeno: ${akce.join(', ') || 'nic'}. Voláno: ${vol.join(', ') || 'zatím nikdo'}.`, U.role || 'nepr', U.role ? U.jmeno : (kdo || 'bez přihlášení'));
     tab = 'karta'; toast('Zhoršení zapsáno, karta aktualizována'); kresli();
   });
   on('btnStab', () => { pridejZapis('Stav stabilizován', 'Stav stabilizován, zhoršení ukončeno.', U.role, U.jmeno); });

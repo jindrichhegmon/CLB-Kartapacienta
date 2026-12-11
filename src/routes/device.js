@@ -23,6 +23,8 @@ const tenantRe = /^[A-Z0-9]{16}$/;
 // co smí telefon zapsat (podle toho, kdo je na telefonu odemčený)
 const POVOLENE = {
   zzs: ['Výjezd ZZS'],
+  // zamčená karta: zhoršení smí zapsat kdokoli u pacienta (neověřený zápis, stejně jako výjezd ZZS)
+  nepr: ['Zhoršení stavu'],
   rodina: ['Pozorování rodiny', 'Podán SOS lék', 'Změna stavu', 'Telefonát', 'Zhoršení stavu', 'Stav stabilizován'],
   sestra: ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Návštěva hospice', 'Telefonát', 'Pozorování rodiny', 'Zhoršení stavu', 'Stav stabilizován'],
   hospic: ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Návštěva hospice', 'Telefonát', 'Zhoršení stavu', 'Stav stabilizován'],
@@ -79,8 +81,8 @@ device.post('/sync', h(async (req) => {
       const cas = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(e.cas || '') ? new Date(e.cas) : null;
       const casOk = cas && !isNaN(cas) && cas.getTime() < Date.now() + 10 * 60e3 && cas.getTime() > Date.now() - 60 * 864e5 ? cas : null;
       await zapisDenik(q, {
-        pacientId: z.PacientID, typ, text: text(e.text, 4000) || '(bez textu)', autor: text(e.autor, 150) || (role === 'zzs' ? 'posádka ZZS' : 'neuvedeno'),
-        role, zarizeniId: zid, cas: casOk, uuid, overeno: role !== 'zzs' && !!e.overeno,
+        pacientId: z.PacientID, typ, text: text(e.text, 4000) || '(bez textu)', autor: text(e.autor, 150) || (role === 'zzs' ? 'posádka ZZS' : role === 'nepr' ? 'bez přihlášení' : 'neuvedeno'),
+        role, zarizeniId: zid, cas: casOk, uuid, overeno: role !== 'zzs' && role !== 'nepr' && !!e.overeno,
       });
       potvrzeno.push(uuid);
     }
