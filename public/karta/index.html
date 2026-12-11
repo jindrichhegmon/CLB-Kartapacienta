@@ -178,7 +178,7 @@ const ROLE_KARTA = {
   pl: { nazev: 'Praktický lékař', c: 'var(--accent-ink)', popis: 'Vidíte celý záznam a zapisujete do deníku včetně návštěv lékaře. Plán péče měníte v centrální aplikaci.', typy: ['Návštěva lékaře', 'Změna stavu', 'Podán SOS lék', 'Telefonát', 'Návrat z nemocnice'] },
   hospic: { nazev: 'Hospic', c: 'var(--violet)', popis: 'Vidíte celý záznam, zapisujete do deníku a jste prvním kontaktem při zhoršení. Plán péče mění lékař.', typy: ['Návštěva hospice', 'Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Telefonát', 'Návrat z nemocnice'] },
   sestra: { nazev: 'Sestra DPS', c: 'var(--ok)', popis: 'Vidíte celý záznam, zapisujete stav a podané SOS léky, při zhoršení vyplníte průvodce. Plán péče měnit nemůžete.', typy: ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Telefonát', 'Pozorování rodiny', 'Návrat z nemocnice'] },
-  rodina: { nazev: 'Rodina', c: 'var(--warn)', popis: 'Vidíte kartu, plán, léky, kontakty a poznámky pacienta. Interní poznámky týmu nevidíte. Při zhoršení vám pomůže průvodce v dlaždici Zhoršení.', typy: ['Pozorování rodiny', 'Podán SOS lék', 'Změna stavu', 'Telefonát', 'Návrat z nemocnice'] },
+  rodina: { nazev: 'Rodina', c: 'var(--warn)', popis: 'Vidíte kartu, plán, léky, kontakty a poznámky pacienta. Interní poznámky týmu nevidíte. Zhoršení stavu se zapisuje na zamčené kartě.', typy: ['Pozorování rodiny', 'Podán SOS lék', 'Změna stavu', 'Telefonát', 'Návrat z nemocnice'] },
 };
 function stariSync() { if (!D || !D.posledniSync) return Infinity; return Date.now() - new Date(D.posledniSync).getTime(); }
 function textStari() {
@@ -253,18 +253,19 @@ function kresli() {
       ${zzsHistorieHTML(denik)}
       ${zhorseniHistorieHTML(denik)}`;
   } else {
-    // 0.11.33: Interní poznámky (deník týmu) jsou jen pro tým – rodina dlaždici nevidí (zhoršení zapisuje průvodcem v dlaždici Zhoršení)
+    // 0.11.33: Interní poznámky (deník týmu) jsou jen pro tým – rodina dlaždici nevidí (zhoršení se zapisuje na zamčené kartě)
     if (U.role === 'rodina' && tab === 'denik') tab = 'karta';
     // 0.11.34: dlaždice Zprávy = celé vlákno chatu PéčeDoma (zprávy rodiny a pacienta z Mého průkazu i aplikace PéčeDoma) – jen u propojeného pacienta
     const chatJe = !!(b.pecedoma && b.pecedoma.chat);
     if (tab === 'zpravy' && !chatJe) tab = 'karta';
-    const tabs = [['karta', 'Karta'], ['dg', 'Diagnóza'], ['plan', 'Plán'], ['leky', 'Léky'], ['denik', 'Interní poznámky'], ['odpac', 'Poznámky pacienta'], ['zpravy', 'Zprávy'], ['video', 'Videohovor'], ['zhorseni', 'Zhoršení'], ['kontakty', 'Kontakty'], ['udaje', 'Tým']].filter(([id]) => !(U.role === 'rodina' && id === 'denik') && !(id === 'zpravy' && !chatJe) && !(id === 'video' && (VID.server === null || !VIDEO_ROLE.includes(U.role))));
+    if (tab === 'zhorseni') tab = 'karta';   // 0.11.157: zhoršení jen na zamčené kartě
+    const tabs = [['karta', 'Karta'], ['dg', 'Diagnóza'], ['plan', 'Plán'], ['leky', 'Léky'], ['denik', 'Interní poznámky'], ['odpac', 'Poznámky pacienta'], ['zpravy', 'Zprávy'], ['video', 'Videohovor'], ['kontakty', 'Kontakty'], ['udaje', 'Tým']].filter(([id]) => !(U.role === 'rodina' && id === 'denik') && !(id === 'zpravy' && !chatJe) && !(id === 'video' && (VID.server === null || !VIDEO_ROLE.includes(U.role))));
     const badge = (id) => (id === 'video' && VID.hovor ? '<span class="bdg">!</span>' : id === 'zhorseni' && zh ? '<span class="bdg">!</span>' : id === 'denik' && D.fronta.length ? `<span class="bdg">${D.fronta.length}</span>` : id === 'plan' && (!b.plan || KP.prosly(b.plan.platnostDo)) ? '<span class="bdg">!</span>' : '');
     html += `<div class="tiles" style="grid-template-columns:repeat(3,1fr)">${tabs.map(([id, n]) => `<button class="tile ${tab === id ? 'on' : ''}" data-tab="${id}">${KP.ICON[id] || KP.ICON.udaje}<span>${n}</span>${badge(id)}</button>`).join('')}</div>`;
     const rk = ROLE_KARTA[U.role];
     if ((tab === 'karta' || tab === 'dg') && rk) html += `<div class="lbl" style="padding:2px 6px;border-left:4px solid ${rk.c}"><b>${esc(U.jmeno || '')}</b> · ${esc(rk.nazev)}</div><div class="note"><b>${esc(rk.nazev)}:</b> ${esc(rk.popis)}</div>`;
     // 0.11.40: oddíl Příští návštěva · PéčeDoma jen po odemknutí lékařem nebo členem týmu (zamčená karta a rodina ho nevidí; termín rodině sděluje tým)
-    html += ({ karta: () => KP.kartaHTML(bb, { navsteva: U.role !== 'rodina' }) + (zh ? '<div class="banner crit">Probíhá zhoršení stavu.<button class="btn sm" id="btnStab">Stav stabilizován</button></div>' : '') + navstevaHTML(b) + `<div class="panel"><div class="panel-h"><h2>Diagnózy</h2></div><div class="rolehelp" style="color:var(--fg)">${esc((b.plan && b.plan.data.dg) || '—')}</div></div>`,
+    html += ({ karta: () => KP.kartaHTML(bb, { navsteva: U.role !== 'rodina' }) + navstevaHTML(b) + `<div class="panel"><div class="panel-h"><h2>Diagnózy</h2></div><div class="rolehelp" style="color:var(--fg)">${esc((b.plan && b.plan.data.dg) || '—')}</div></div>`,
       dg: () => dgHTML(b), leky: () => lekyHTML(b), plan: () => planHTML(b), denik: () => denikHTML(denik), odpac: () => odPacientaHTML(b), zpravy: () => zpravyHTML(b), video: () => videoHTML(b), zhorseni: () => zhorseniHTML(b, zh), kontakty: () => kontaktyHTML(b), udaje: () => tymHTML(b) })[tab]();
   }
   html += `<div class="footer">KARTA PACIENTA ON-LINE ${APP_VERZE.replace('karta-', 'v')} · made with CLB Zlín · šifrovaná kopie, plán vede garant v centrální aplikaci</div>`;
@@ -389,8 +390,8 @@ function denikHTML(denik) {
       <div class="note">Funguje i bez signálu – zápis se odešle při nejbližším připojení. Zápisy nelze mazat ani měnit.</div></div></div>
     ${KP.denikHTML(denik)}`;
 }
-/* 0.11.157 (pokyn vlastníka 11. 12. 2026): Zhoršení stavu i na zamčené kartě, stejně jako zápis výjezdu ZZS – zapsat i ukončit
-   (Stav stabilizován) bez PINu; zápis má roli „predani“ (bez přihlášení), je neověřený a jméno je povinné */
+/* 0.11.157 (pokyn vlastníka 11. 12. 2026): Zhoršení stavu je v telefonu JEN na zamčené kartě, stejně jako zápis výjezdu ZZS – zapsat i ukončit
+   (Stav stabilizován) bez PINu; zápis má roli „predani“ (bez přihlášení), je neověřený a jméno je povinné. Po odemknutí dlaždice Zhoršení ani pruh nejsou. */
 function zhorseniHTML(b, zh, { zamceno = false } = {}) {
   const first = (b.kontakty || []).find((k) => /hospic/i.test(k.jmeno)) || (b.kontakty || []).find((k) => k.skupina === 'pecuje');
   const stab = zh ? `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button></div>` : '';

@@ -125,6 +125,7 @@ test('role na kartě: typy zápisů v telefonu povoluje i server', async () => {
   assert.deepEqual(POVOLENE.predani, ['Návrat z nemocnice', 'Zhoršení stavu', 'Stav stabilizován']);
   assert.match(html, /zhorseniHTML\(b, zh, \{ zamceno: true \}\)/, 'zamčená karta má zápis zhoršení');
   assert.match(html, /U\.role \|\| 'predani', kdo\)/, 'zhoršení bez přihlášení se zapisuje rolí predani');
+  assert.doesNotMatch(html, /\['zhorseni', 'Zhoršení'\]/, 'po odemknutí dlaždice Zhoršení není (jen zamčená karta)');
   assert.match(html, /pridejZapis\(KP\.NAVRAT, KP\.navratText\(.*\), 'predani', /, 'zamčený telefon zapisuje návrat rolí predani');
   assert.match(html, /overeno: role !== 'zzs' && role !== 'predani'/, 'zápis bez přihlášení je neověřený');
 });
