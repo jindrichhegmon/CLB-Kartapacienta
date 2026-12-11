@@ -164,7 +164,7 @@ U každého léku je také štítek původu: u propojeného pacienta **zapsáno 
 
 Vpravo pod telefonem u pacienta je panel **Výjezdy záchranné služby** – posledních 10 zápisů posádek (nejnovější nahoře), starší jsou v Deníku. Stejné zápisy vidí posádka na zamčené kartě.
 
-Pod ním je panel **Zhoršení stavu** (od 0.11.157) – posledních 10 zápisů zhoršení a jeho ukončení, i těch ze zamčené karty (označené jako neověřené). Když zhoršení probíhá, je u něj tlačítko **Stav stabilizován**, které zhoršení ukončí (smí každý, kdo smí zapisovat do deníku).
+Pod ním je panel **Zhoršení stavu** (od 0.11.157) – posledních 10 zápisů zhoršení a jeho ukončení z telefonu i z centrály. Když zhoršení probíhá, je u něj tlačítko **Stav stabilizován**, které zhoršení ukončí (smí každý, kdo smí zapisovat do deníku).
 
 V detailu pacienta jsou vysvětlující poznámky sbalené na konci každé záložky v bloku **ⓘ Vysvětlivky** (rozbalí se klepnutím), aby záložky ukazovaly jen údaje a tlačítka.
 
@@ -630,7 +630,7 @@ Po odemknutí jsou dlaždice **Karta, Diagnóza, Plán, Léky, Interní poznámk
 
 ![Zamčený telefon – zápis návratu z nemocnice bez PINu](/napoveda/img/k-navrat-zamceno.png)
 
-**Zhoršení stavu na zamčeném telefonu** (od 0.11.157): pod zápisem výjezdu ZZS je panel **Zhoršení stavu – zápis** – stejný průvodce jako v dlaždici Zhoršení (co pozoruji, co jsem udělal(a), komu jsem volal(a)) a navíc **své jméno a kdo jste** (povinné). Když zhoršení probíhá, je v panelu místo průvodce tlačítko **Stav stabilizován**: vyplňte jméno a zhoršení se ukončí. Oba zápisy jdou bez PINu, v deníku jsou označené jako *neověřené*. Dole na zamčené kartě je i panel **Předchozí zhoršení**.
+**Zhoršení stavu na hlavní stránce** (od 0.11.157): po odemknutí je průvodce **Zhoršení stavu – zápis** (co pozoruji, co jsem udělal(a), komu jsem volal(a)) přímo na stránce **Karta** pod krizovou kartou, není třeba otevírat dlaždici Zhoršení. Když zhoršení probíhá, je na jeho místě červený pruh s tlačítkem **Stav stabilizován**. Na zamčené kartě se zhoršení nezapisuje.
 
 - **Poznámky pacienta** – přání a hodnoty, poznámky a otázky, které pacient dříve poslal z aplikace Můj průkaz (zrušená v 0.11.111); jen ke čtení.
 

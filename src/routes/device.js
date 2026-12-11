@@ -37,8 +37,7 @@ const tenantRe = /^[A-Z0-9]{16}$/;
 export const POVOLENE = {
   zzs: ['Výjezd ZZS'],
   // 0.11.145: bez přihlášení (zamčený telefon) – kdo pacienta přivezl nebo převzal; neověřený zápis
-  // 0.11.157: + zhoršení stavu a jeho ukončení (pokyn vlastníka 11. 12. 2026, stejně jako výjezd ZZS)
-  predani: ['Návrat z nemocnice', 'Zhoršení stavu', 'Stav stabilizován'],
+  predani: ['Návrat z nemocnice'],
   // 0.11.144: + Návrat z nemocnice (kdokoli z týmu i rodina)
   rodina: ['Pozorování rodiny', 'Podán SOS lék', 'Změna stavu', 'Telefonát', 'Zhoršení stavu', 'Stav stabilizován', 'Návrat z nemocnice'],
   sestra: ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Návštěva hospice', 'Telefonát', 'Pozorování rodiny', 'Zhoršení stavu', 'Stav stabilizován', 'Návrat z nemocnice'],

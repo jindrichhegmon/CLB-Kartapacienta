@@ -600,7 +600,7 @@ function zzsPanelC(d) {
       : '<div class="muted" style="padding:12px 14px">Zatím žádný výjezd ZZS.</div>'}
     <div class="note">Zápisy posádek z telefonu u pacienta (výsledek zásahu, posádka, poznámka) – označené jako neověřené. Posádka je vidí i na zamčené kartě.</div></div>`;
 }
-/* 0.11.157 (pokyn vlastníka 11. 12. 2026): zhoršení stavu u pacienta – stejně jako výjezdy ZZS; zapisuje je i zamčená karta.
+/* 0.11.157 (pokyn vlastníka 11. 12. 2026): zhoršení stavu u pacienta – stejně jako výjezdy ZZS.
    Probíhající zhoršení jde tady ukončit (Stav stabilizován), když smíte do deníku zapisovat. */
 function zhorseniPanelC(d) {
   const vse = (d.denik || []).filter((e) => e.typ === 'Zhoršení stavu' || e.typ === 'Stav stabilizován');
@@ -610,7 +610,7 @@ function zhorseniPanelC(d) {
     ${zh ? `<div class="banner crit" style="margin:10px 14px">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.${d.op.zapis ? '<button class="btn sm" id="zhStabC">Stav stabilizován</button>' : ''}</div>` : ''}
     ${posl.length ? `<div style="padding:4px 14px 8px">${KP.denikSeznam([...posl].reverse(), { role: true })}</div>${vse.length > 10 ? `<div class="lbl" style="padding:0 14px 10px">Starší zápisy jsou v záložce Deník.</div>` : ''}`
       : '<div class="muted" style="padding:12px 14px">Zatím žádné zhoršení.</div>'}
-    <div class="note">Zhoršení a jeho ukončení zapisuje tým i kdokoli u pacienta na zamčené kartě (bez PINu – označené jako neověřené).</div></div>`;
+    <div class="note">Zhoršení a jeho ukončení zapisuje tým v telefonu u pacienta (po odemknutí) i tady v Deníku.</div></div>`;
 }
 /* ---- diagnóza (první agenda) ---- */
 function tabDg(d) {
