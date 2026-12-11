@@ -5,7 +5,10 @@
  *        jen přihlášený uživatel centrály / správy tenantů (Bearer session) nebo spárovaný telefon (Device token)
  *   GET  /api/napoveda/hlas-stav → { hlas: { nazev } | null }   0.11.154: nabízí server hlas (ElevenLabs, src/hlas.js – jako Ordinace)?
  *   POST /api/napoveda/hlas     { text, podpis } → { mime, audio }   přečte jen pevnou větu nebo odpověď s podpisem z dotazu (hlas.text, hlas.podpis)
- * Asistent odpovídá jen podle návodu a k datům pacientů nemá přístup. Dotazy uživatele jdou přes anonymizační bránu (src/anonym.js);
+ * Od 0.11.158 (pokyn vlastníka 11. 12. 2026, vzor Ája v PéčeDoma): v centrální aplikaci odpovídá chat i z dat Karty pacienta – jen čte,
+ * se stejnými právy jako obrazovky centrály a jen se značkami místo údajů pacientů (src/asistent.js). Odpověď { text, odkazy:[{ id, jmeno }] }.
+ * Karta na telefonu, Průkaz a správa tenantů dál jen z návodu.
+ * Asistent mimo centrálu odpovídá jen podle návodu a k datům pacientů nemá přístup. Dotazy uživatele jdou přes anonymizační bránu (src/anonym.js);
  * když v nich zůstane něco jako identifikátor, k AI se neodešlou. Bez ANTHROPIC_API_KEY odpoví lokální hledání v návodu.
  */
 import { Router } from 'express';
@@ -18,6 +21,8 @@ import { overSession, sha256 } from '../crypto.js';
 import { vTenantu } from '../db.js';
 import { anonymizuj } from '../anonym.js';
 import { hlasNastaveni, hlasDostupny, hlasNapovedy, prectiHlasem } from '../hlas.js';
+import { nactiUzivatele, VIDITELNI } from './central.js';
+import { dotazNadDaty, POKYNY_DATA } from '../asistent.js';
 
 export const napoveda = Router();
 
@@ -38,7 +43,7 @@ export function textNapovedy() {
 /** Kdo se ptá: session centrály / správy tenantů, nebo spárovaný telefon. Vrací { nazev, tenant } (správa tenantů tenant nemá). */
 async function kdoJe(req) {
   const ses = overSession(bearer(req));
-  if (ses && ses.typ === 'kp') return { nazev: 'uživatel ' + ses.uzivatelId, tenant: ses.tenant || '' };
+  if (ses && ses.typ === 'kp') return { nazev: 'uživatel ' + ses.uzivatelId, tenant: ses.tenant || '', ses };
   if (ses && ses.typ === 'superadmin') return { nazev: 'správa tenantů', tenant: '' };
   const dev = bearer(req, 'Device');
   const m = dev.match(/^([A-Z0-9]{16})\.(\d+)\.(.+)$/);
@@ -118,6 +123,29 @@ napoveda.post('/dotaz', h(async (req) => {
   if (!zpravy.length || zpravy[zpravy.length - 1].role !== 'user') throw chyba('Chybí dotaz');
   const puvodniDotazy = zpravy.filter((m) => m.role === 'user').map((m) => m.text);   // jen pro kontrolu, co smí přečíst hlas ze serveru
   const odpovez = async (text) => ({ text, ...(await hlasOdpovedi(tazatel, text, puvodniDotazy)) });
+  // 0.11.158: centrála – chat i nad daty (jen čtení, práva jako obrazovky, do AI jen značky); bez klíče k AI jen návod
+  if (tazatel.ses && req.body.aplikace === 'centrala' && config.ai.apiKey) {
+    const ses = tazatel.ses;
+    const s = await vTenantu(ses.tenant, (q) => nactiUzivatele(q, ses, req));
+    const pacientiJmena = await vTenantu(ses.tenant, (q) => q.all(`SELECT p.PacientID AS id, p.Jmeno AS jmeno, p.Prijmeni AS prijmeni FROM dbo.A_KP_Pacient p WHERE ${VIDITELNI}`, { admin: s.role.includes('admin') ? 1 : 0, ps: s.poskytovatelId }));
+    const obrazovka = String(req.body.obrazovka || '').slice(0, 120);
+    const system = [
+      { type: 'text', text: POKYNY_DATA + '\n\n=== NÁVOD K APLIKACI KARTA PACIENTA ===\n\n' + textNapovedy(), cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: `Kontext: uživatel používá ${APLIKACE.centrala}; role ${s.role.join(', ')}${s.roleNahled ? ' (správce si přepnul roli)' : ''}, pracoviště ${s.poskytovatel}${s.jednoduchy ? ', jednoduchý režim organizace' : ''}${obrazovka ? `; má otevřeno: ${obrazovka}` : ''}. Dnes je ${new Date().toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague' })}.` + (req.body.hlasem === true ? '\n' + POKYN_HLASEM : '') },
+    ];
+    let r;
+    try {
+      r = await dotazNadDaty({ s, db: (fn) => vTenantu(ses.tenant, fn), zpravy, pacientiJmena, system });
+    } catch (e) {
+      console.warn('napoveda-data: AI nedostupná', String(e.message).slice(0, 120));
+      return odpovez(lokalne(zpravy[zpravy.length - 1].text));
+    }
+    await vTenantu(ses.tenant, (q) => q.exec(`INSERT INTO dbo.A_KP_AIDotaz (UzivatelID, Ucel, DelkaTextu, PocetNahrad, Blokovano, Model, Vysledek) VALUES (@u, @uc, @d, @n, @b, @m, @v)`,
+      { u: s.uzivatelId, uc: 'chat nad daty', d: zpravy[zpravy.length - 1].text.length, n: r.nastroju, b: !!r.blokovano, m: config.ai.model, v: r.blokovano ? 'BLOK' : 'OK' })).catch(() => {});
+    if (!r.text) return { text: 'Odpověď se nepodařilo sestavit, zkuste to prosím znovu.' };
+    // odpověď s údaji z databáze nikdy nečte hlas ze serveru – jen hlas zařízení
+    return r.nastroju ? { text: r.text, odkazy: r.odkazy } : { ...(await odpovez(r.text)), odkazy: r.odkazy };
+  }
   // dotazy uživatele přes anonymizační bránu – identita pacienta k AI nesmí
   for (const m of zpravy) {
     if (m.role !== 'user') continue;

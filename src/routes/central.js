@@ -25,24 +25,30 @@ const TTL = 12 * 3600;
 const tenantRe = /^[A-Z0-9]{16}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Přihlášený uživatel centrály z platné session (ses = overSession(…), typ 'kp') – role a pracoviště se čtou znovu z DB.
+ *  0.11.158: samostatně, aby stejná pravidla (přepnutá role X-KP-Role, jednoduchý režim) platila i pro chat nad daty (src/asistent.js). */
+export async function nactiUzivatele(q, ses, req) {
+  const u = await q.one(`SELECT u.UzivatelID, u.Jmeno, u.Login, u.Role, u.Aktivni, u.PoskytovatelID, u.Telefon, u.MusiZmenitHeslo, p.Nazev AS Poskytovatel, p.Typ AS TypPoskytovatele, p.SmiBytGarant
+    FROM dbo.A_KP_Uzivatel u JOIN dbo.A_KP_Poskytovatel p ON p.PoskytovatelID = u.PoskytovatelID WHERE u.UzivatelID = @u`, { u: ses.uzivatelId });
+  if (!u || !u.Aktivni) throw chyba('Účet není aktivní', 401);
+  const nast = Object.fromEntries((await q.all(`SELECT Klic, Hodnota FROM dbo.A_KP_Nastaveni WHERE Klic IN ('KP_AKTIVNI', 'REZIM_JEDNODUCHY')`)).map((x) => [x.Klic, x.Hodnota]));
+  if (nast.KP_AKTIVNI !== '1') throw chyba('Karta pacienta je pro tuto organizaci vypnutá', 403);
+  // 0.11.112: správce si smí přepnout roli (hlavička X-KP-Role) – jen na stejná nebo nižší práva; jednoduchý režim se správce netýká
+  const roleVlastni = roleSeznam(u.Role);
+  const chce = String(req.headers['x-kp-role'] || '').toLowerCase().trim();
+  const role = chce && chce !== 'admin' && roleNahledu(roleVlastni).includes(chce) ? [chce] : roleVlastni;
+  return { jednoduchy: nast.REZIM_JEDNODUCHY === '1' && !role.includes('admin'), rezimJednoduchy: nast.REZIM_JEDNODUCHY === '1', roleVlastni, roleNahled: role === roleVlastni ? null : chce,
+    tenant: ses.tenant, uzivatelId: u.UzivatelID, jmeno: u.Jmeno, login: u.Login, role, poskytovatelId: u.PoskytovatelID,
+    poskytovatel: u.Poskytovatel, typPoskytovatele: u.TypPoskytovatele, smiBytGarant: !!u.SmiBytGarant, telefon: u.Telefon, musiZmenitHeslo: !!u.MusiZmenitHeslo, ip: ip(req) };
+}
+
 /** Přihlášený uživatel v kontextu tenanta: fn(q, s, req). */
 function sUzivatelem(fn, { admin = false, lekar = false } = {}) {
   return h(async (req, res) => {
     const ses = overSession(bearer(req));
     if (!ses || ses.typ !== 'kp' || !tenantRe.test(ses.tenant || '')) throw chyba('Přihlášení vypršelo – přihlaste se prosím znovu', 401);
     return vTenantu(ses.tenant, async (q) => {
-      const u = await q.one(`SELECT u.UzivatelID, u.Jmeno, u.Login, u.Role, u.Aktivni, u.PoskytovatelID, u.Telefon, u.MusiZmenitHeslo, p.Nazev AS Poskytovatel, p.Typ AS TypPoskytovatele, p.SmiBytGarant
-        FROM dbo.A_KP_Uzivatel u JOIN dbo.A_KP_Poskytovatel p ON p.PoskytovatelID = u.PoskytovatelID WHERE u.UzivatelID = @u`, { u: ses.uzivatelId });
-      if (!u || !u.Aktivni) throw chyba('Účet není aktivní', 401);
-      const nast = Object.fromEntries((await q.all(`SELECT Klic, Hodnota FROM dbo.A_KP_Nastaveni WHERE Klic IN ('KP_AKTIVNI', 'REZIM_JEDNODUCHY')`)).map((x) => [x.Klic, x.Hodnota]));
-      if (nast.KP_AKTIVNI !== '1') throw chyba('Karta pacienta je pro tuto organizaci vypnutá', 403);
-      // 0.11.112: správce si smí přepnout roli (hlavička X-KP-Role) – jen na stejná nebo nižší práva; jednoduchý režim se správce netýká
-      const roleVlastni = roleSeznam(u.Role);
-      const chce = String(req.headers['x-kp-role'] || '').toLowerCase().trim();
-      const role = chce && chce !== 'admin' && roleNahledu(roleVlastni).includes(chce) ? [chce] : roleVlastni;
-      const s = { jednoduchy: nast.REZIM_JEDNODUCHY === '1' && !role.includes('admin'), rezimJednoduchy: nast.REZIM_JEDNODUCHY === '1', roleVlastni, roleNahled: role === roleVlastni ? null : chce,
-        tenant: ses.tenant, uzivatelId: u.UzivatelID, jmeno: u.Jmeno, login: u.Login, role, poskytovatelId: u.PoskytovatelID,
-        poskytovatel: u.Poskytovatel, typPoskytovatele: u.TypPoskytovatele, smiBytGarant: !!u.SmiBytGarant, telefon: u.Telefon, musiZmenitHeslo: !!u.MusiZmenitHeslo, ip: ip(req) };
+      const s = await nactiUzivatele(q, ses, req);
       if (admin && !s.role.includes('admin')) throw chyba('Tuto akci smí jen správce organizace', 403);
       // 0.11.111: v jednoduchém režimu smí „lékařské“ akce (založit pacienta…) každý, kdo zapisuje – lékař i sestra
       if (lekar && !s.role.includes('lekar') && !(s.jednoduchy && s.role.some((r) => r !== 'ctenar'))) throw chyba('Tuto akci smí jen lékař', 403);
@@ -153,7 +159,7 @@ central.post('/heslo', sUzivatelem(async (q, s, req) => {
 }));
 
 /* ---------------- přehled pacientů a upozornění ---------------- */
-const VIDITELNI = `(@admin = 1 OR EXISTS (SELECT 1 FROM dbo.A_KP_Tym t WHERE t.PacientID = p.PacientID AND t.PoskytovatelID = @ps AND t.Aktivni = 1)
+export const VIDITELNI = `(@admin = 1 OR EXISTS (SELECT 1 FROM dbo.A_KP_Tym t WHERE t.PacientID = p.PacientID AND t.PoskytovatelID = @ps AND t.Aktivni = 1)
   OR EXISTS (SELECT 1 FROM dbo.A_KP_Garance g2 WHERE g2.PacientID = p.PacientID AND g2.PoskytovatelID = @ps AND g2.Stav = 'NAVRZENO'))`;
 
 /** export pacientů (0.11.38): všichni aktivní pacienti, které uživatel vidí – JSON (formát 'CLB-Kartapacienta/pacienti', každá položka je formát
@@ -200,9 +206,9 @@ central.get('/pacienti/export', sUzivatelem(async (q, s, req) => {
   return format === 'csv' ? { format: 'csv', pocet: polozky.length, csv: csvText(polozky) } : { format: 'CLB-Kartapacienta/pacienti', zdroj: 'Karta pacienta', vytvoreno: ted, pocet: polozky.length, pacienti: polozky };
 }));
 
-central.get('/prehled', sUzivatelem(async (q, s, req) => {
-  const stav = req.query.stav === 'UZAVRENY' ? 'UZAVRENY' : 'AKTIVNI';
-  const pacienti = await q.all(`
+/** 0.11.158: přehled pacientů, které uživatel vidí (obrazovka Pacienti i chat nad daty – stejný dotaz, stejná viditelnost). */
+export async function nactiPrehled(q, s, stav = 'AKTIVNI') {
+  return q.all(`
     SELECT p.PacientID AS id, p.KodPrukazu AS kod, p.Jmeno AS jmeno, p.Prijmeni AS prijmeni, ISNULL(p.RokNarozeni, YEAR(p.DatumNarozeni)) AS rok, p.Pobyt AS pobyt, p.Adresa AS adresa, p.Stav AS stav,
       CONVERT(char(16), p.Zalozeno, 120) AS zalozeno, CONVERT(char(16), p.Uzavreno, 120) AS uzavreno,
       pv.Verze AS verze, CONVERT(char(10), pv.PlatnostDo, 23) AS platnostDo, JSON_VALUE(pv.Data, '$.cil') AS cil,
@@ -227,11 +233,15 @@ central.get('/prehled', sUzivatelem(async (q, s, req) => {
     WHERE p.Stav = @stav AND ${VIDITELNI}
     ORDER BY p.Prijmeni, p.Jmeno`, { stav, admin: s.role.includes('admin'), ps: s.poskytovatelId });
 
+}
+
+/** Upozornění přehledu pacientů; jmeno(p) – jak pacienta pojmenovat (chat nad daty dosadí značku místo jména). */
+export function upozorneniPrehledu(pacienti, s, jmeno = (p) => `${p.prijmeni} ${p.jmeno}`) {
   const dnes = new Date(); const d = (x) => (x ? new Date(x.replace(' ', 'T')) : null);
   const upozorneni = [];
   for (const p of pacienti) {
     if (p.stav !== 'AKTIVNI') continue;
-    const jm = `${p.prijmeni} ${p.jmeno}`;
+    const jm = jmeno(p);
     if (p.platnostDo) {
       const dni = Math.ceil((new Date(p.platnostDo) - dnes) / 864e5);
       if (dni < 0) upozorneni.push({ uroven: 'crit', pacientId: p.id, text: `${jm}: plán je po platnosti (${p.platnostDo}) – čeká na revizi` });
@@ -255,7 +265,12 @@ central.get('/prehled', sUzivatelem(async (q, s, req) => {
   }
   const poradi = { crit: 0, warn: 1, info: 2 };
   upozorneni.sort((a, b) => poradi[a.uroven] - poradi[b.uroven] || (b.typ === 'baterie') - (a.typ === 'baterie'));   // mezi naléhavými vybitý telefon nahoře
-  return { pacienti, upozorneni };
+  return upozorneni;
+}
+
+central.get('/prehled', sUzivatelem(async (q, s, req) => {
+  const pacienti = await nactiPrehled(q, s, req.query.stav === 'UZAVRENY' ? 'UZAVRENY' : 'AKTIVNI');
+  return { pacienti, upozorneni: upozorneniPrehledu(pacienti, s) };
 }));
 
 /* ---------------- poskytovatelé (výběr pro tým a předání) ---------------- */

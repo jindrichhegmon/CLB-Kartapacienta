@@ -191,6 +191,14 @@ app.use(express.json());
 const j = (o) => (req, res) => res.json({ ok: true, ...(typeof o === 'function' ? o(req) : o) });
 app.get('/api/napoveda', j({ text: fs.readFileSync(path.join(KOREN, 'napoveda', 'napoveda.md'), 'utf8') }));
 app.get('/api/napoveda/hlas-stav', j({ hlas: { nazev: 'Ivča' } }));   // 0.11.154: hlas ze serveru v chatu nápovědy (tlačítko 🗣)
+// 0.11.158: chat nad daty v centrále – dotaz na plány / baterie dostane odpověď z dat s tlačítky na pacienty (smyšlení pacienti)
+app.post('/api/napoveda/dotaz', (req, res, next) => {
+  const posl = ((req.body && req.body.zpravy) || []).slice(-1)[0];
+  if (req.body && req.body.aplikace === 'centrala' && posl && /platnost|baterie/i.test(posl.text)) return res.json({ ok: true,
+    text: 'Platnost plánu péče končí do 14 dní jednomu pacientovi:\n\n- Příkladný Josef (P-0008) – plán verze 2 platí do ' + den(9).split('-').reverse().join('. ').replace(/^0/, '') + ', garant Hospic Ukázka. U něj teď probíhá zhoršení stavu a telefon u lůžka má baterii 9 %.\n\nOstatní pacienti mají plán platný déle než 2 měsíce. Revizi udělá lékař v detailu pacienta v záložce Plán péče.\n\nKapitola: 5. Krizová karta a plán péče',
+    odkazy: [{ id: 2, jmeno: 'Příkladný Josef' }] });
+  next();
+});
 app.post('/api/napoveda/dotaz', j({ text: 'Telefon spárujete v detailu pacienta v záložce Telefon a PINy:\n\n1. Zkontrolujte, že je u pacienta vyplněný Telefon s kartou (záložka Údaje).\n2. Klikněte na Poslat odkaz SMS na +420… – nebo na Spárovat telefon a na telefonu naskenujte QR kód tlačítkem Načíst QR kód fotoaparátem.\n3. Telefon zadá své číslo; jiné číslo server odmítne.\n\nKód platí 15 minut a jen jednou.\n\nKapitola: 8. Telefon a PINy\nKapitola: 13. Karta na telefonu – instalace a spárování' }));
 app.post('/api/c/login', j({ session: 'ukazka' }));
 let mockJednoduchy = false;   // 0.11.111: jednoduchý režim (přepíná /__mock/jednoduchy)
@@ -799,6 +807,9 @@ await klik(p, '.hlp-fab'); await p.waitForSelector('.hlp-chat textarea');
 await p.fill('.hlp-chat textarea', 'Jak spáruji telefon s kartou?'); await p.keyboard.press('Enter');
 await p.waitForSelector('.hlp-chat a.kap');
 await foto(p, 'c-chat');
+await p.fill('.hlp-chat textarea', 'Kterým pacientům končí platnost plánu?'); await p.keyboard.press('Enter');
+await p.waitForSelector('.hlp-chat [data-pac]');
+await foto(p, 'c-chat-data');
 await p.close();
 
 console.log('Karta na telefonu');

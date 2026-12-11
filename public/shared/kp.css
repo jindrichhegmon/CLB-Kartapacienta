@@ -518,6 +518,7 @@ body:has(.hlp-fab) .content{padding-bottom:84px}
 .hlp-chat .hc-m a.kap{display:inline-block;margin-top:6px;color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:underline}
 .hlp-chat .hc-navrhy{display:flex;flex-wrap:wrap;gap:6px}
 .hlp-chat .hc-navrhy button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;color:var(--fg)}
+.hlp-chat .hc-pac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .hlp-chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
 .hlp-chat textarea{flex:1;resize:none;height:44px;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;background:var(--surface);color:var(--fg)}
 /* 0.11.153: hlas v chatu (🎙 diktování, 🔊 Nahlas / 🔇 Potichu, řádek se stavem, 🔊 u odpovědi) a roztažení chatu na 70 % obrazovky */

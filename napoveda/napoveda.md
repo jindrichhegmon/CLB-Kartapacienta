@@ -682,12 +682,21 @@ Tlačítko **📖** otevře tento návod rovnou na kapitole k obrazovce, kterou 
 
 ### Chat nápovědy
 
-Tlačítko **💬 Zeptat se** (nebo modré **?** vlevo dole v centrální aplikaci) otevře chat. Asistent odpovídá česky **jen podle tohoto návodu**, ví, kterou obrazovku máte otevřenou, a na konci odpovědi nabídne odkaz na kapitolu návodu.
+Tlačítko **💬 Zeptat se** (nebo modré **?** vlevo dole v centrální aplikaci) otevře chat. Asistent odpovídá česky podle tohoto návodu (v centrální aplikaci i z dat – viz níže), ví, kterou obrazovku máte otevřenou, a na konci odpovědi nabídne odkaz na kapitolu návodu.
 
 ![Chat nápovědy](/napoveda/img/c-chat.png)
 
-- Chat **nevidí data pacientů**. Do dotazu nepište jména, rodná čísla ani telefony – dotaz projde anonymizační bránou, a kdyby v něm identifikátor zůstal, neodešle se.
-- Chat mohou používat přihlášení uživatelé a spárované telefony. Konverzace zůstává jen v tomto okně prohlížeče (tlačítko **Nový** ji smaže).
+- **V centrální aplikaci odpovídá chat i z dat** (od 0.11.158) – na stejné otázky, na které byste jinak hledali v obrazovkách: *Kterým pacientům končí platnost plánu?*, *Jaký telefon má paní Nováková u lůžka?*, *Co se u pana Svobody dělo za poslední tři dny?*, *Kdo má teď zhoršení stavu?*, *Které telefony mají slabou baterii?*, *Jaké SOS léky má pacient KP-…?*. Ptát se můžete jménem pacienta, kódem průkazu nebo číslem telefonu.
+  - Chat vidí **jen pacienty, které vidíte vy** (pracoviště v týmu kolem pacienta, správce celou organizaci; když si správce přepne roli, platí přepnutá role). Údaje jen čte – nic nezapisuje, nemění ani neodesílá.
+  - Pod odpovědí jsou tlačítka **👤 se jménem pacienta** – otevřou jeho detail.
+
+  ![Chat nad daty – kterým pacientům končí platnost plánu](/napoveda/img/c-chat-data.png)
+
+  - **Jména se do AI neposílají:** server je v dotazu i v datech nahradí značkami a skutečné údaje vrátí až do odpovědi pro vás. Rodné číslo, datum narození a PINy chat neukáže nikdy. Rodné číslo do dotazu nepište – dotaz s ním se neodešle.
+  - Otevření údajů pacienta z chatu se zapíše do **logu přístupů** pacienta (stejně jako otevření detailu).
+  - Odpověď s údaji pacientů čte nahlas jen hlas vašeho zařízení, nikdy hlas ze serveru. Jméno pacienta raději **napište**, než nadiktujte (diktování zpracovává prohlížeč).
+- Na kartě v telefonu a ve správě tenantů chat **data pacientů nevidí** a odpovídá jen podle návodu. Do dotazu tam nepište jména, rodná čísla ani telefony – dotaz projde anonymizační bránou, a kdyby v něm identifikátor zůstal, neodešle se.
+- Chat mohou používat přihlášení uživatelé a spárované telefony. Konverzace zůstává jen v tomto okně prohlížeče (tlačítko **Nový** ji smaže, smaže se i odhlášením).
 
 **Hlas v chatu (od 0.11.153, stejně jako v nápovědě Ordinace a PéčeDoma):**
 
@@ -708,7 +717,7 @@ Tlačítko **💬 Zeptat se** (nebo modré **?** vlevo dole v centrální aplika
 - Pacienta vidí jen pracoviště v týmu kolem pacienta a správce organizace. Každé zobrazení a změna se zapisuje do neměnného logu přístupů.
 - Telefon: data v telefonu jsou šifrovaná klíčem, který nejde z telefonu vyexportovat; v databázi je jen otisk tokenu telefonu. Zablokovaný nebo uzavřený průkaz se ze zapůjčeného telefonu při připojení vymaže.
 - **Průkaz pacienta** (vlastní telefon pacienta): data má jen pacientův telefon, šifrovaná jeho PINem. Údaje od lékaře si zkopíruje jednosměrně na svůj pokyn; z Průkazu se do Karty ani týmu nic neposílá.
-- **AI jen anonymně**: rozbor propouštěcí zprávy i chat nápovědy dostávají text až po anonymizaci (jména, rodná čísla, data, adresy, telefony, e-maily → značky). Když v textu zůstane něco jako identifikátor, dotaz se neodešle.
+- **AI jen anonymně**: rozbor propouštěcí zprávy i chat nápovědy (v centrále i údaje, které chat čte z databáze) dostávají text až po anonymizaci (jména, rodná čísla, data, adresy, telefony, e-maily → značky). Když v textu zůstane něco jako identifikátor, dotaz se neodešle.
 - Deník, historie garance, verze plánu a log přístupů nejde mazat ani přepisovat.
 
 ## 18. Časté otázky

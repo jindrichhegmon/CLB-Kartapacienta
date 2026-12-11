@@ -149,11 +149,13 @@ const TYM_NAZ = { GARANT: 'garant', PECE: 'péče', LEKAR: 'lékař', HOST: 'hos
 /* nápověda: kapitola a název obrazovky podle toho, co má uživatel otevřené */
 const TAB_KAP = { karta: 5, plan: 5, denik: 6, kontakty: 6, tym: 7, telefon: 8, udaje: 9, dok: 9, pristupy: 9 };
 const TAB_NAZ = { karta: 'Krizová karta', plan: 'Plán péče', denik: 'Deník', kontakty: 'Důležité kontakty', tym: 'Tým a garance', telefon: 'Telefon a PINy', udaje: 'Detail pacienta', dok: 'Dokumenty', pristupy: 'Přístupy' };
-KP.napoveda.nastav({ aplikace: 'centrala', fab: true, auth: () => ({ token: S.session }),
+/* 0.11.158: chat i nad daty (jen čtení, se stejnými právy jako obrazovky; přepnutá role jde v hlavičce), odkazy na pacienty otevřou detail */
+KP.napoveda.nastav({ aplikace: 'centrala', fab: true, data: true, auth: () => ({ token: S.session }), hlavicky: () => (roleNahled() ? { 'x-kp-role': roleNahled() } : null),
+  otevriPacienta: (id) => { if (S.session && id) otevri(id); },
   kapitola: () => (!S.session ? 2 : ({ pacienti: 3, novy: 4, detail: TAB_KAP[S.tab] || 5, lide: 11, sprava: 12, ucet: 2 }[S.view] || 3)),
   obrazovka: () => (!S.session ? 'Přihlášení' : S.view === 'detail' ? 'Detail pacienta, záložka ' + (TAB_NAZ[S.tab] || '') : ({ pacienti: 'Pacienti', novy: 'Nový pacient', lide: 'Lidé a týmy', sprava: 'Správa organizace' + (S.sTab ? ' – ' + S.sTab : ''), ucet: 'Můj účet' }[S.view] || S.view)) });
 
-function odhlas() { try { sessionStorage.removeItem('kp_role_nahled'); } catch { /* */ } S.session = ''; S.ja = null; sessionStorage.removeItem('kp_session'); render(); }
+function odhlas() { try { sessionStorage.removeItem('kp_role_nahled'); } catch { /* */ } KP.napoveda.zapomen(); S.session = ''; S.ja = null; sessionStorage.removeItem('kp_session'); render(); }
 
 /* ================= hlavička ================= */
 function hlavicka() {
