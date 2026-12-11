@@ -23,8 +23,8 @@ const tenantRe = /^[A-Z0-9]{16}$/;
 // co smí telefon zapsat (podle toho, kdo je na telefonu odemčený)
 const POVOLENE = {
   zzs: ['Výjezd ZZS'],
-  // zamčená karta: zhoršení smí zapsat kdokoli u pacienta (neověřený zápis, stejně jako výjezd ZZS)
-  nepr: ['Zhoršení stavu'],
+  // zamčená karta: zhoršení smí zapsat i zrušit kdokoli u pacienta (neověřený zápis, stejně jako výjezd ZZS)
+  nepr: ['Zhoršení stavu', 'Stav stabilizován'],
   rodina: ['Pozorování rodiny', 'Podán SOS lék', 'Změna stavu', 'Telefonát', 'Zhoršení stavu', 'Stav stabilizován'],
   sestra: ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Návštěva hospice', 'Telefonát', 'Pozorování rodiny', 'Zhoršení stavu', 'Stav stabilizován'],
   hospic: ['Změna stavu', 'Podán SOS lék', 'Návštěva lékaře', 'Návštěva hospice', 'Telefonát', 'Zhoršení stavu', 'Stav stabilizován'],
