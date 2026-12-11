@@ -216,7 +216,7 @@ CREATE TABLE dbo.A_KP_Denik (
   Typ nvarchar(30) NOT NULL,               -- Změna stavu, Podán SOS lék, Zhoršení stavu, Výjezd ZZS, Revize…
   Text nvarchar(MAX) NOT NULL,
   Autor nvarchar(150) NOT NULL,
-  Role varchar(10) NOT NULL,               -- lekar, sestra, rodina, hospic, pl, zzs, system
+  Role varchar(10) NOT NULL,               -- lekar, sestra, rodina, hospic, pl, zzs, nepr (zamčená karta), system
   UzivatelID int NULL,
   ZarizeniID int NULL,
   CasZapisu datetime2(0) NOT NULL,         -- čas na zařízení (kdy se událost stala)
