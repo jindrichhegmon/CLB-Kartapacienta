@@ -394,15 +394,15 @@ function denikHTML(denik) {
    (Stav stabilizován) bez PINu; zápis má roli „predani“ (bez přihlášení), je neověřený a jméno je povinné. Po odemknutí dlaždice Zhoršení ani pruh nejsou. */
 function zhorseniHTML(b, zh, { zamceno = false } = {}) {
   const first = (b.kontakty || []).find((k) => /hospic/i.test(k.jmeno)) || (b.kontakty || []).find((k) => k.skupina === 'pecuje');
-  const stab = zh ? `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button></div>` : '';
+  const stab = zh ? `<div class="banner crit">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.<button class="btn sm" id="btnStab">Stav stabilizován</button>${zamceno ? '<button class="btn sm crit" id="btnDalsiZh">Další zhoršení</button>' : ''}</div>` : '';
   // zhoršení se může stabilizovat a pak zase zhoršit: po stabilizaci je průvodce schovaný za tlačítkem Další zhoršení
   const krize = (b.denik || []).concat(D ? D.fronta : []).filter((e) => e.typ === 'Zhoršení stavu' || e.typ === 'Stav stabilizován').sort((x, y) => String(x.cas).localeCompare(String(y.cas)));
   const stabil = !zh && krize.length && krize[krize.length - 1].typ === 'Stav stabilizován' ? krize[krize.length - 1] : null;
   if (zamceno && stabil && !zhDalsi) return `<div class="panel" id="zh_panel"><div class="panel-h"><h2>Zhoršení stavu – zápis</h2><span class="chip ok">stabilizováno</span></div><div class="form" style="padding:14px">
       <div class="banner ok">Stav stabilizován ${esc(fmtDT(stabil.cas))} · ${esc(stabil.autor || '')}.<button class="btn sm crit" id="btnDalsiZh">Další zhoršení</button></div></div></div>`;
   if (zamceno) return `<div class="panel" id="zh_panel"><div class="panel-h"><h2>Zhoršení stavu – zápis</h2>${zh ? '<span class="chip crit">probíhá</span>' : ''}</div><div class="form" style="padding:14px">
-      ${zh ? `${stab}<div class="field"><label>Vaše jméno a kdo jste *</label><input id="z_kdo" placeholder="např. Jana Nováková, dcera" autocomplete="name"></div>
-      <div class="note">Když se stav zklidnil, vyplňte své jméno a klepněte na <b>Stav stabilizován</b> – zhoršení se tím ukončí.</div>` : `
+      ${zh && !zhDalsi ? `${stab}<div class="field"><label>Vaše jméno a kdo jste *</label><input id="z_kdo" placeholder="např. Jana Nováková, dcera" autocomplete="name"></div>
+      <div class="note">Když se stav zklidnil, vyplňte své jméno a klepněte na <b>Stav stabilizován</b> – zhoršení se tím ukončí. Když se stav dál horší, klepněte na <b>Další zhoršení</b> a zapište, co se děje.</div>` : `
       <div class="field"><label>1. Co pozoruji</label><div class="checks" id="z_sym">${['dušnost', 'bolest', 'neklid / zmatenost', 'horečka', 'nepřijímá tekutiny', 'pád', 'porucha vědomí', 'krvácení'].map((s) => `<label><input type="checkbox" value="${s}">${s}</label>`).join('')}</div><input id="z_pozn" placeholder="doplnění vlastními slovy" style="margin-top:6px"></div>
       <div class="field"><label>2. Co jsem už udělal(a)</label><div class="checks" id="z_akce">${['podán SOS lék', 'poloha / kyslík', 'zklidnění, přítomnost', 'změřeny funkce'].map((s) => `<label><input type="checkbox" value="${s}">${s}</label>`).join('')}</div></div>
       <div class="field"><label>3. Komu jsem volal(a)</label><div class="checks" id="z_vol">${['hospic', 'lékař plánu', 'praktický lékař', 'rodina / zástupce', '155'].map((s) => `<label><input type="checkbox" value="${s}">${s}</label>`).join('')}</div></div>
