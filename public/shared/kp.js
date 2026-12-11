@@ -391,7 +391,7 @@
       };
     });
   };
-  KP.kartaHTML = (b, { tlacitka = '', navsteva = true } = {}) => {
+  KP.kartaHTML = (b, { tlacitka = '', navsteva = true, posledni = true } = {}) => {   // 0.11.157: posledni=false – odemčený telefon Poslední zápis neukazuje
     const p = b.pacient || {}; const plan = (b.plan && b.plan.data) || {}; const platnost = b.plan && b.plan.platnostDo;
     const kontakty = (b.kontakty || []).map((k) => ({ ...k, skupina: String(k.skupina || '').toLowerCase() }));
     const g = b.garant || {};
@@ -436,7 +436,7 @@
           <div class="callblk"><div class="lbl">${g.odbornyZastupce ? 'Odborný zástupce' : 'Lékař plánu'}${g.poskytovatel ? ' · ' + e(g.poskytovatel) : ''}</div><div class="val">${e(lekarJm)}</div>${KP.telHTML(lekarTel)}</div>
           ${dalsiKontakty.map((r) => `<div class="callblk"><div class="lbl">${SKUP_NAZ[r.skupina] || e(r.skupina)}${r.pozn ? ' · ' + e(r.pozn) : ''}</div><div class="val">${e(r.jmeno)}</div>${KP.telHTML(r.tel)}</div>`).join('')}
         </section>
-        ${last ? `<section class="sec red"><h3>${zh ? 'AKTUÁLNÍ ZHORŠENÍ' : 'POSLEDNÍ ZÁPIS'} · ${e(KP.fmtDT(last.cas))} · ${e(last.autor)}</h3><div class="val">${e(last.text)}</div></section>` : ''}
+        ${last && posledni ? `<section class="sec red"><h3>${zh ? 'AKTUÁLNÍ ZHORŠENÍ' : 'POSLEDNÍ ZÁPIS'} · ${e(KP.fmtDT(last.cas))} · ${e(last.autor)}</h3><div class="val">${e(last.text)}</div></section>` : ''}
       </div>
       ${tlacitka ? `<div class="foot">${tlacitka}</div>` : ''}
     </div>`;

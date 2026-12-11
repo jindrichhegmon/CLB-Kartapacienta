@@ -20,7 +20,7 @@ const bezDiakritiky = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** Regex pro jméno ve všech pádech: kmen (bez koncové samohlásky) + až 4 písmena koncovky. */
 const DIA = { a: 'aá', c: 'cč', d: 'dď', e: 'eéě', i: 'ií', n: 'nň', o: 'oó', r: 'rř', s: 'sš', t: 'tť', u: 'uúů', y: 'yý', z: 'zž' };
-function vzorJmena(slovo) {
+export function vzorJmena(slovo) {
   const w = String(slovo || '').trim();
   if (w.length < 3) return null;
   let kmen = w.replace(/(ová|á|a|e|ě|o|y|i|í|u)$/i, '');

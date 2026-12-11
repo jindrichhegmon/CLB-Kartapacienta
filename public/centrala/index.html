@@ -149,11 +149,13 @@ const TYM_NAZ = { GARANT: 'garant', PECE: 'péče', LEKAR: 'lékař', HOST: 'hos
 /* nápověda: kapitola a název obrazovky podle toho, co má uživatel otevřené */
 const TAB_KAP = { karta: 5, plan: 5, denik: 6, kontakty: 6, tym: 7, telefon: 8, udaje: 9, dok: 9, pristupy: 9 };
 const TAB_NAZ = { karta: 'Krizová karta', plan: 'Plán péče', denik: 'Deník', kontakty: 'Důležité kontakty', tym: 'Tým a garance', telefon: 'Telefon a PINy', udaje: 'Detail pacienta', dok: 'Dokumenty', pristupy: 'Přístupy' };
-KP.napoveda.nastav({ aplikace: 'centrala', fab: true, auth: () => ({ token: S.session }),
+/* 0.11.158: chat i nad daty (jen čtení, se stejnými právy jako obrazovky; přepnutá role jde v hlavičce), odkazy na pacienty otevřou detail */
+KP.napoveda.nastav({ aplikace: 'centrala', fab: true, data: true, auth: () => ({ token: S.session }), hlavicky: () => (roleNahled() ? { 'x-kp-role': roleNahled() } : null),
+  otevriPacienta: (id) => { if (S.session && id) otevri(id); },
   kapitola: () => (!S.session ? 2 : ({ pacienti: 3, novy: 4, detail: TAB_KAP[S.tab] || 5, lide: 11, sprava: 12, ucet: 2 }[S.view] || 3)),
   obrazovka: () => (!S.session ? 'Přihlášení' : S.view === 'detail' ? 'Detail pacienta, záložka ' + (TAB_NAZ[S.tab] || '') : ({ pacienti: 'Pacienti', novy: 'Nový pacient', lide: 'Lidé a týmy', sprava: 'Správa organizace' + (S.sTab ? ' – ' + S.sTab : ''), ucet: 'Můj účet' }[S.view] || S.view)) });
 
-function odhlas() { try { sessionStorage.removeItem('kp_role_nahled'); } catch { /* */ } S.session = ''; S.ja = null; sessionStorage.removeItem('kp_session'); render(); }
+function odhlas() { try { sessionStorage.removeItem('kp_role_nahled'); } catch { /* */ } KP.napoveda.zapomen(); S.session = ''; S.ja = null; sessionStorage.removeItem('kp_session'); render(); }
 
 /* ================= hlavička ================= */
 function hlavicka() {
@@ -588,6 +590,7 @@ function tabKarta(d) {
       ${odPacientaHTML(d)}
       ${S.jednoduchy ? '' : d.zarizeni.filter((z) => z.stav === 'SPAROVANO' && z.rezim !== 'PACIENT').map((z) => `<div class="panel"><div class="panel-h"><h2>Telefon u pacienta</h2><span class="chip ${z.verzePlanu === (d.plan && d.plan.verze) ? 'ok' : 'warn'}">${z.verzePlanu === (d.plan && d.plan.verze) ? 'plán aktuální' : 'čeká na synchronizaci'}</span></div><div class="rolehelp">${z.telefon ? `${telChip(z.telefon)} · ` : ''}Poslední spojení ${esc(fmtDT(z.sync))}${z.baterie != null ? ` · baterie ${baterieHTML(z.baterie)}` : ''}${z.fronta ? ` · ${z.fronta} zápisů čeká` : ''}</div></div>`).join('') || '<div class="banner warn">Průkaz zatím není v telefonu u pacienta.<button class="btn sm" id="naTelefon">Spárovat telefon</button></div>'}
       ${zzsPanelC(d)}
+      ${zhorseniPanelC(d)}
     </div></div>`;
 }
 /* 0.11.51: výjezdy záchranné služby u pacienta (posledních 10, nejnovější nahoře) – stejné zápisy, které posádka vidí na zamčené kartě */
@@ -598,6 +601,18 @@ function zzsPanelC(d) {
     ${vyjezdy.length ? `<div style="padding:4px 14px 8px">${KP.denikSeznam([...vyjezdy].reverse(), { role: false })}</div>${vse.length > 10 ? `<div class="lbl" style="padding:0 14px 10px">Starších ${vse.length - 10} výjezdů je v záložce Deník.</div>` : ''}`
       : '<div class="muted" style="padding:12px 14px">Zatím žádný výjezd ZZS.</div>'}
     <div class="note">Zápisy posádek z telefonu u pacienta (výsledek zásahu, posádka, poznámka) – označené jako neověřené. Posádka je vidí i na zamčené kartě.</div></div>`;
+}
+/* 0.11.157 (pokyn vlastníka 11. 12. 2026): zhoršení stavu u pacienta – stejně jako výjezdy ZZS; zapisuje je i zamčená karta.
+   Probíhající zhoršení jde tady ukončit (Stav stabilizován), když smíte do deníku zapisovat. */
+function zhorseniPanelC(d) {
+  const vse = (d.denik || []).filter((e) => e.typ === 'Zhoršení stavu' || e.typ === 'Stav stabilizován');
+  const posl = vse.slice(0, 10);
+  const zh = KP.aktivniZhorseni([...(d.denik || [])].reverse());
+  return `<div class="panel" id="zh_panel_c"><div class="panel-h"><h2>Zhoršení stavu</h2>${zh ? '<span class="chip crit">probíhá</span>' : `<span class="chip">${vse.filter((e) => e.typ === 'Zhoršení stavu').length}</span>`}</div>
+    ${zh ? `<div class="banner crit" style="margin:10px 14px">Aktivní zhoršení od ${esc(fmtDT(zh.cas))}.${d.op.zapis ? '<button class="btn sm" id="zhStabC">Stav stabilizován</button>' : ''}</div>` : ''}
+    ${posl.length ? `<div style="padding:4px 14px 8px">${KP.denikSeznam([...posl].reverse(), { role: true })}</div>${vse.length > 10 ? `<div class="lbl" style="padding:0 14px 10px">Starší zápisy jsou v záložce Deník.</div>` : ''}`
+      : '<div class="muted" style="padding:12px 14px">Zatím žádné zhoršení.</div>'}
+    <div class="note">Zhoršení a jeho ukončení zapisuje tým i kdokoli u pacienta na zamčené kartě (bez PINu – označené jako neověřené).</div></div>`;
 }
 /* ---- diagnóza (první agenda) ---- */
 function tabDg(d) {
@@ -1141,6 +1156,7 @@ function bindTab() {
   on('lk_novy', () => lekOkno(d));
   if ($('lk_seznam')) nactiLeky(d);
   on('revize', revize);
+  on('zhStabC', () => akce('/denik', { typ: 'Stav stabilizován', text: 'Stav stabilizován, zhoršení ukončeno.' }, 'Zhoršení ukončeno'));   // 0.11.157
   on('tisk', () => window.print());
   on('vidZahajit', videoZahajitC);
   on('naTelefon', () => { S.tab = 'telefon'; kresliDetail(); });
@@ -1216,7 +1232,7 @@ function bindTab() {
   on('kodLekare', async () => {
     try { const r = await C(`/pacient/${S.pacId}/kod-lekare`); modal(`<h2>Kód lékaře pro dnešní den</h2><div class="secret">${esc(r.kod.slice(0, 3))} ${esc(r.kod.slice(3))}</div><p class="muted">Platí celý dnešní den do půlnoci (${esc(new Date(r.platiDo).toLocaleDateString('cs-CZ'))}), pak se změní. Pro lékaře, který k pacientovi není přiřazený: na telefonu zvolí <b>Lékař bez PINu</b>, zadá kód a své jméno – funguje i bez signálu. Stejný kód najde lékař i v PéčeDoma v Datech klienta. Zobrazení kódu je zapsáno v deníku přístupů.</p><div class="quick"><button class="btn" data-close>Zavřít</button></div>`); } catch (e) { toast(e.message); }
   });
-  document.querySelectorAll('[data-zblok]').forEach((b) => (b.onclick = async () => { if (await KP.confirm('Zablokovat telefon', 'Telefon se při příštím připojení vymaže a přestane fungovat. Použijte při ztrátě nebo výměně.', 'Zablokovat', true)) akce('/zarizeni', { zarizeniId: Number(b.dataset.zblok), akce: 'zablokovat' }, 'Telefon zablokován'); }));
+  document.querySelectorAll('[data-zblok]').forEach((b) => (b.onclick = async () => { if (await KP.confirm('Zablokovat telefon', 'Z telefonu se při příštím připojení smaže jen průkaz tohoto pacienta. Ostatní pacienti v telefonu zůstanou. Použijte při ztrátě nebo výměně.', 'Zablokovat', true)) akce('/zarizeni', { zarizeniId: Number(b.dataset.zblok), akce: 'zablokovat' }, 'Telefon zablokován'); }));
   document.querySelectorAll('[data-zvrat]').forEach((b) => (b.onclick = () => akce('/zarizeni', { zarizeniId: Number(b.dataset.zvrat), akce: 'vratit' }, 'Označeno jako vrácené')));
   document.querySelectorAll('[data-pzrusit]').forEach((b) => (b.onclick = async () => { if (await KP.confirm('Zrušit nabídku průkazu', 'Odkaz a kód, které jste poslali, přestanou platit. Telefon, který už průkaz otevřel, to neovlivní.', 'Zrušit nabídku', true)) akce('/zarizeni', { zarizeniId: Number(b.dataset.pzrusit), akce: 'zrusit' }, 'Nabídka zrušena'); }));
   document.querySelectorAll('[data-pznovu]').forEach((b) => (b.onclick = () => { const z = (S.pac.zarizeni || []).find((x) => x.id === Number(b.dataset.pznovu)) || {}; pacientoviOkno(z.telefon || '', z.stitek || ''); }));
@@ -2526,11 +2542,35 @@ async function spravaUziv() {
   bindHledani('uziv', '#sbody tbody tr');
   document.querySelectorAll('#sbody tr[data-id]').forEach((r) => (r.onclick = () => form(uzivatele.find((u) => u.id === Number(r.dataset.id)))));
 }
+/* 0.11.157 (pokyn vlastníka 11. 12. 2026): Telefony – třídění klepnutím na záhlaví sloupce (znovu = opačně); hledání filtruje všechny sloupce */
+const ZAR_SLOUPCE = [['telefon', 'Telefon'], ['cislo', 'Číslo telefonu'], ['pacient', 'Pacient'], ['stav', 'Stav'], ['sync', 'Poslední spojení'], ['baterie', 'Baterie'], ['verzePlanu', 'Verze plánu'], ['fronta', 'Fronta']];
+const ZAR_KLIC = { telefon: (z) => z.stitek || '#' + String(z.id).padStart(8, '0'), cislo: (z) => z.telefon || '', pacient: (z) => `${z.prijmeni || ''} ${z.jmeno || ''} ${z.kod || ''}`.trim(), stav: (z) => (z.starsi ? 'STARSI' : z.stav || ''), sync: (z) => z.sync || '', baterie: (z) => (z.baterie == null ? -1 : Number(z.baterie)), verzePlanu: (z) => (z.verzePlanu == null ? -1 : Number(z.verzePlanu)), fronta: (z) => Number(z.fronta || 0) };
+S.zarRaz = S.zarRaz || { k: '', smer: 1 };
+/* 0.11.157: výběr podle stavu – víc stavů najednou (nic nevybráno = všechny); funguje s hledáním i tříděním */
+S.zarStavy = S.zarStavy || [];
+const zarStavKlic = (z) => (z.starsi ? 'STARSI' : z.stav || '');
+const zarStavNazev = (k) => ({ SPAROVANO: 'u pacienta', STARSI: 'starší párování' })[k] || k.toLowerCase();
+function serazeneZar(zarizeni) {
+  const f = ZAR_KLIC[S.zarRaz.k]; if (!f) return zarizeni;
+  return [...zarizeni].sort((x, y) => { const a = f(x), b = f(y); const c = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'cs', { numeric: true }); return c * S.zarRaz.smer; });
+}
 async function spravaZar() {
   const { zarizeni } = await C('/zarizeni');
-  $('sbody').innerHTML = `<div class="panel"><div class="panel-h"><h2>Telefony</h2>${hledatHTML('zar', 'Hledat pacienta, číslo…')}<span class="chip">${zarizeni.filter((z) => z.stav === 'SPAROVANO').length} u pacientů</span></div><div class="tblwrap"><table class="tbl hover"><thead><tr><th>Telefon</th><th>Pacient</th><th>Stav</th><th>Poslední spojení</th><th>Baterie</th><th>Verze plánu</th><th>Fronta</th></tr></thead><tbody>${zarizeni.map((z) => `<tr data-p="${z.pacientId || ''}"><td>${esc(z.stitek || '#' + z.id)}${z.rezim === 'PACIENT' ? ' <span class="chip vio">Můj průkaz</span>' : ''}<div class="lbl">${esc(z.verze || '')}</div></td><td class="mono">${esc(z.kod || '—')}</td><td><span class="chip ${z.stav === 'SPAROVANO' ? 'ok' : z.stav === 'ZABLOKOVANO' ? 'crit' : ''}">${esc(z.stav.toLowerCase())}</span></td><td class="mono" style="font-size:12px">${esc(fmtDT(z.sync))}</td><td>${z.baterie != null ? baterieHTML(z.baterie) : '—'}</td><td>${z.verzePlanu ? 'v' + z.verzePlanu : '—'}</td><td>${z.fronta || 0}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Žádné telefony.</td></tr>'}</tbody></table></div></div>`;
-  document.querySelectorAll('#sbody tr[data-p]').forEach((r) => { if (r.dataset.p) r.onclick = () => otevri(Number(r.dataset.p), 'telefon'); });
+  // 0.11.157: u kterého pacienta telefon opravdu je – stejný pacient spárovaný na stejné číslo víckrát: platí jen nejnovější párování, starší se označí
+  const nejnovejsi = new Map();
+  for (const z of zarizeni) if (z.stav === 'SPAROVANO' && z.telefon && z.pacientId) { const k = z.telefon + '|' + z.pacientId; if (!nejnovejsi.has(k) || z.id > nejnovejsi.get(k)) nejnovejsi.set(k, z.id); }
+  for (const z of zarizeni) z.starsi = z.stav === 'SPAROVANO' && z.telefon && z.pacientId && nejnovejsi.get(z.telefon + '|' + z.pacientId) !== z.id;
+  const poradi = ['SPAROVANO', 'CEKA', 'STARSI', 'VRACENO', 'ZABLOKOVANO'];
+  const stavy = [...new Set(zarizeni.map(zarStavKlic))].sort((a, b) => ((poradi.indexOf(a) + 1) || 99) - ((poradi.indexOf(b) + 1) || 99));
+  S.zarStavy = S.zarStavy.filter((k) => stavy.includes(k));
+  const kresli = () => {
+  const vyber = zarizeni.filter((z) => !S.zarStavy.length || S.zarStavy.includes(zarStavKlic(z)));
+  $('sbody').innerHTML = `<div class="panel"><div class="panel-h"><h2>Telefony</h2>${hledatHTML('zar', 'Hledat pacienta, číslo…')}<span class="chip">${zarizeni.filter((z) => z.stav === 'SPAROVANO' && !z.starsi).length} u pacientů</span></div><div class="quick" style="padding:10px 14px 4px;align-items:center"><span class="lbl" style="margin:0">Stav:</span>${stavy.map((k) => `<button type="button" class="btn sm ${S.zarStavy.includes(k) ? 'primary' : ''}" data-zstav="${esc(k)}">${esc(zarStavNazev(k))} <span class="chip">${zarizeni.filter((z) => zarStavKlic(z) === k).length}</span></button>`).join('')}${S.zarStavy.length ? '<button type="button" class="btn sm ghost" data-zstav="">zrušit výběr</button>' : ''}</div><div class="tblwrap"><table class="tbl hover"><thead><tr>${ZAR_SLOUPCE.map(([k, n]) => `<th data-raz="${k}" style="cursor:pointer;user-select:none;white-space:nowrap" title="Seřadit">${n}${S.zarRaz.k === k ? (S.zarRaz.smer > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${serazeneZar(vyber).map((z) => `<tr data-p="${z.pacientId || ''}"${z.starsi ? ' style="opacity:.55"' : ''}><td>${esc(z.stitek || '#' + z.id)}${z.rezim === 'PACIENT' ? ' <span class="chip vio">Můj průkaz</span>' : ''}<div class="lbl">${esc(z.verze || '')}</div></td><td class="mono" style="white-space:nowrap">${esc(z.telefon || '—')}</td><td>${z.prijmeni || z.jmeno ? `<b>${esc(`${z.prijmeni || ''} ${z.jmeno || ''}`.trim())}</b><div class="lbl mono">${esc(z.kod || '')}${z.pacStav && z.pacStav !== 'AKTIVNI' ? ' · průkaz uzavřen' : ''}</div>` : `<span class="mono">${esc(z.kod || '—')}</span>`}</td><td>${z.starsi ? '<span class="chip" title="Stejný pacient má na tomto čísle novější párování – tohle už se nepoužívá">starší párování</span>' : `<span class="chip ${z.stav === 'SPAROVANO' ? 'ok' : z.stav === 'ZABLOKOVANO' ? 'crit' : ''}">${esc(z.stav === 'SPAROVANO' ? 'u pacienta' : z.stav.toLowerCase())}</span>`}</td><td class="mono" style="font-size:12px">${esc(fmtDT(z.sync))}</td><td>${z.baterie != null ? baterieHTML(z.baterie) : '—'}</td><td>${z.verzePlanu ? 'v' + z.verzePlanu : '—'}</td><td>${z.fronta || 0}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Žádné telefony.</td></tr>'}</tbody></table></div></div>`;  document.querySelectorAll('#sbody tr[data-p]').forEach((r) => { if (r.dataset.p) r.onclick = () => otevri(Number(r.dataset.p), 'telefon'); });
+  document.querySelectorAll('#sbody [data-zstav]').forEach((b) => (b.onclick = () => { const k = b.dataset.zstav; S.zarStavy = !k ? [] : S.zarStavy.includes(k) ? S.zarStavy.filter((x) => x !== k) : [...S.zarStavy, k]; kresli(); }));
+  document.querySelectorAll('#sbody th[data-raz]').forEach((th) => (th.onclick = () => { const k = th.dataset.raz; S.zarRaz = S.zarRaz.k === k ? { k, smer: -S.zarRaz.smer } : { k, smer: 1 }; kresli(); }));
   bindHledani('zar', '#sbody tbody tr');
+  };
+  kresli();
 }
 async function spravaAudit() {
   const { audit, ai } = await C('/audit');

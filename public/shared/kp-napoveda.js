@@ -7,6 +7,9 @@
  * (jen přihlášený uživatel nebo spárovaný telefon; dotazy jdou přes anonymizační bránu, k datům pacientů chat přístup nemá).
  * Od 0.11.153 (jako v PéčeDoma): hlas v chatu – 🎙 diktování dotazu rozpoznáváním řeči prohlížeče (kde není, tlačítko se neukáže),
  * 🔊 Nahlas / 🔇 Potichu a 🔊 u odpovědi čtou odpovědi, dotaz s `hlasem: true` dostane krátkou odpověď k poslechu.
+ * Od 0.11.158 (pokyn vlastníka, vzor Ája v PéčeDoma): v centrální aplikaci (nastav({ data: true })) chat odpovídá i z dat, která uživatel smí
+ * vidět – server pracuje se značkami místo údajů pacientů a vrací i odkazy na pacienty (r.odkazy → tlačítka, nastav({ otevriPacienta })).
+ * Hlavičky (přepnutá role správce) dává nastav({ hlavicky: () => ({ … }) }). KP.napoveda.zapomen() smaže konverzaci (při odhlášení).
  * Od 0.11.154 čte přednostně hlas ze serveru (ElevenLabs, stejný jako v nápovědě Ordinace – jméno dává server, např. Ivča; tlačítko 🗣):
  * jen text, ke kterému server vydal podpis (odpověď bez jmen a čísel z dotazu a bez jmen pacientů), a pevné věty. Ostatní čte hlas
  * zařízení a nikam neodchází; ten čte i při vypnutém 🗣 nebo když se zvuk ze serveru nepodaří přehrát. Chat jde tlačítkem ⤢ roztáhnout na 70 % obrazovky (pamatuje se na zařízení, na telefonu je chat přes celou obrazovku vždy).
@@ -91,7 +94,7 @@
   }
 
   /* ---------------- Nápověda ---------------- */
-  const N = { aplikace: '', kapitola: 1, auth: null, obrazovka: () => '', text: null, chat: [] };
+  const N = { aplikace: '', kapitola: 1, auth: null, obrazovka: () => '', text: null, chat: [], data: false, hlavicky: null, otevriPacienta: null };
   const KLIC_CHAT = 'kp_napoveda_chat';
   try { N.chat = JSON.parse(sessionStorage.getItem(KLIC_CHAT) || '[]'); if (!Array.isArray(N.chat)) N.chat = []; } catch { N.chat = []; }
   const ulozChat = () => { try { sessionStorage.setItem(KLIC_CHAT, JSON.stringify(N.chat.slice(-30))); } catch { /* */ } };
@@ -155,7 +158,8 @@
 
   /* ---------------- Chat nad návodem ---------------- */
   const NAVRHY = {
-    centrala: ['Jak založím nového pacienta?', 'Jak spáruji telefon s kartou?', 'Jak přidám partnera do týmu?', 'Jak předám garanci?'],
+    centrala: ['Jak založím nového pacienta?', 'Jak spáruji telefon s kartou?', 'Jak předám garanci?'],
+    centralaData: ['Kterým pacientům končí platnost plánu?', 'Které telefony u pacientů mají slabou baterii?', 'Co se u pacientů dělo za poslední 3 dny?', 'Kdo má teď zhoršení stavu?', 'Jak spáruji telefon s kartou?'],
     karta: ['Jak zapíšu do deníku?', 'Co dělat při zhoršení stavu?', 'Kde najdu SOS léky?', 'Proč je karta zamčená?'],
     tenanti: ['Jak založím nového tenanta?', 'Jak resetuji heslo správce?'],
     pacient: ['Jak pošlu svá přání lékaři?', 'Jak vytisknu souhrn?', 'Co když zapomenu PIN?', 'Jak nastavím Zdravotní ID?'],
@@ -175,7 +179,7 @@
   const ivaSmi = () => H.iva === 'ok' && ivaZap() && H.chyby < 3;
   const cteni = () => ZARIZENI || H.iva === 'ok'; // je čím číst? (aplikace v zapůjčeném telefonu hlas zařízení nemá, hlas ze serveru přehraje)
   const nahlas = () => cteni() && volba('kp_chat_nahlas', false);
-  const volejApi = (cesta, body) => { const a = N.auth ? N.auth() : null; return KP.api(cesta, { ...(body ? { method: 'POST', body } : {}), token: a && a.token, typ: (a && a.typ) || 'Bearer' }); };
+  const volejApi = (cesta, body) => { const a = N.auth ? N.auth() : null; return KP.api(cesta, { ...(body ? { method: 'POST', body } : {}), token: a && a.token, typ: (a && a.typ) || 'Bearer', hlavicky: N.hlavicky ? N.hlavicky() : null }); };
   /* co čte hlas zařízení: bez řádku „Kapitola: …“ (z něj je odkaz), bez Markdownu, odkazů a značek anonymizace */
   const mluvene = (t) => String(t || '').replace(/^[ \t]*Kapitol[ay]:.*$/gim, '').replace(/https?:\/\/\S+/g, 'odkaz').replace(/\[[A-ZÁ-Ž_]+_\d+\]/g, '').replace(/[*_#`>|]+/g, '').replace(/\s+/g, ' ').trim();
   const ivaMluvi = () => { const a = H.el; return !!(a && !a.paused && !a.ended && a.src !== TICHO); };
@@ -319,9 +323,9 @@
     let p = document.querySelector('.hlp-chat');
     if (!p) {
       p = document.createElement('div'); p.className = 'hlp-chat';
-      p.innerHTML = `<div class="hc-h"><b>💬 Zeptat se nápovědy<small>odpovídá jen podle návodu, data pacientů nevidí</small></b><button data-c="velky" class="hc-roztahnout"></button><button data-c="novy" title="Začít znovu">Nový</button><button data-c="zavrit" aria-label="Zavřít">✕</button><div class="hc-hlasvolby" hidden><button data-c="nahlas" class="hc-volba" hidden></button><button data-c="iva" class="hc-volba" hidden></button></div></div>
+      p.innerHTML = `<div class="hc-h"><b>💬 Zeptat se nápovědy<small>${N.data ? 'odpovídá z návodu i z dat, která smíte vidět' : 'odpovídá jen podle návodu, data pacientů nevidí'}</small></b><button data-c="velky" class="hc-roztahnout"></button><button data-c="novy" title="Začít znovu">Nový</button><button data-c="zavrit" aria-label="Zavřít">✕</button><div class="hc-hlasvolby" hidden><button data-c="nahlas" class="hc-volba" hidden></button><button data-c="iva" class="hc-volba" hidden></button></div></div>
         <div class="hc-zpravy"></div><div class="hc-hlas" hidden aria-live="polite"><span></span><button type="button">⏹ Zastavit</button></div>
-        <form><textarea placeholder="Napište dotaz k obsluze aplikace…" aria-label="Dotaz"></textarea><button class="btn hc-mic" type="button" hidden aria-label="Diktovat dotaz">🎙</button><button class="btn primary" type="submit">Poslat</button></form>`;
+        <form><textarea placeholder="${N.data ? 'Zeptejte se na postup nebo na pacienty…' : 'Napište dotaz k obsluze aplikace…'}" aria-label="Dotaz"></textarea><button class="btn hc-mic" type="button" hidden aria-label="Diktovat dotaz">🎙</button><button class="btn primary" type="submit">Poslat</button></form>`;
       document.body.appendChild(p);
       p.querySelector('[data-c=zavrit]').onclick = zavriChat;
       p.querySelector('[data-c=novy]').onclick = () => { hlasTicho(); N.chat = []; ulozChat(); kresliChat(); };
@@ -354,12 +358,16 @@
       if (m.role === 'user') return `<div class="hc-m u">${esc(m.text)}</div>`;
       const kap = [];
       const telo = m.text.replace(/^\s*Kapitola:\s*(\d+)\.\s*(.+)$/gm, (_, c, n) => { kap.push([c, n.trim()]); return ''; }).trim();
-      return `<div class="hc-m a">${esc(telo).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')}${kap.map(([c, n]) => `<br><a class="kap" data-kap="${esc(c)}">📖 Kapitola ${esc(c)}. ${esc(n)}</a>`).join('')}${cteni() ? `<button type="button" class="hc-cti" data-i="${i}" title="Přečíst odpověď nahlas" aria-label="Přečíst odpověď nahlas">🔊</button>` : ''}</div>`;
+      const pac = N.otevriPacienta && Array.isArray(m.odkazy) && m.odkazy.length ? `<div class="hc-pac">${m.odkazy.map((o) => `<button type="button" class="btn sm" data-pac="${Number(o.id)}">👤 ${esc(o.jmeno)}</button>`).join('')}</div>` : '';
+      return `<div class="hc-m a">${esc(telo).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')}${pac}${kap.map(([c, n]) => `<br><a class="kap" data-kap="${esc(c)}">📖 Kapitola ${esc(c)}. ${esc(n)}</a>`).join('')}${cteni() ? `<button type="button" class="hc-cti" data-i="${i}" title="Přečíst odpověď nahlas" aria-label="Přečíst odpověď nahlas">🔊</button>` : ''}</div>`;
     };
-    box.innerHTML = (N.chat.length ? '' : `<div class="hc-m a">Dobrý den, poradím s obsluhou Karty pacienta. Odpovídám jen podle návodu – k údajům pacientů přístup nemám, proto do dotazu nepište ani neříkejte jména ani rodná čísla.</div>
-        <div class="hc-navrhy">${(NAVRHY[N.aplikace] || NAVRHY.centrala).map((t) => `<button type="button">${esc(t)}</button>`).join('')}</div>`)
-      + N.chat.map(zprava).join('') + (ceka ? '<div class="hc-m a">Hledám v návodu…</div>' : '');
+    box.innerHTML = (N.chat.length ? '' : `<div class="hc-m a">${N.data
+      ? 'Dobrý den, poradím s obsluhou Karty pacienta a odpovím i na dotazy nad daty – pacienti, telefony, zápisy, plány péče. Vidím jen pacienty, které smíte vidět vy, a nic neměním. Jména se k AI neposílají, nahrazuje je server. Rodné číslo nepište; jméno pacienta raději napište, než říkejte (diktování zpracovává prohlížeč).'
+      : 'Dobrý den, poradím s obsluhou Karty pacienta. Odpovídám jen podle návodu – k údajům pacientů přístup nemám, proto do dotazu nepište ani neříkejte jména ani rodná čísla.'}</div>
+        <div class="hc-navrhy">${(NAVRHY[N.data ? N.aplikace + 'Data' : N.aplikace] || NAVRHY[N.aplikace] || NAVRHY.centrala).map((t) => `<button type="button">${esc(t)}</button>`).join('')}</div>`)
+      + N.chat.map(zprava).join('') + (ceka ? `<div class="hc-m a">${N.data ? 'Hledám v návodu a v datech…' : 'Hledám v návodu…'}</div>` : '');
     box.querySelectorAll('.hc-navrhy button').forEach((b) => (b.onclick = () => posli(b.textContent)));
+    box.querySelectorAll('[data-pac]').forEach((b) => (b.onclick = () => { if (N.otevriPacienta) N.otevriPacienta(Number(b.dataset.pac)); if (matchMedia('(max-width:760px)').matches) zavriChat(); }));
     box.querySelectorAll('a.kap').forEach((a) => (a.onclick = () => { otevri(a.dataset.kap); if (matchMedia('(max-width:760px)').matches) zavriChat(); }));
     box.querySelectorAll('.hc-cti').forEach((b) => (b.onclick = () => { const m = N.chat[+b.dataset.i]; if (!m) return; if (hlasMluvi()) { hlasTicho(); return; } hlasOdemkni(); hlasPrecti(m.text, m.hlas); }));
     box.scrollTop = box.scrollHeight;
@@ -376,7 +384,7 @@
     try {
       const r = await volejApi('/api/napoveda/dotaz', { zpravy: N.chat.slice(-12).map((m) => ({ role: m.role, text: m.text })), aplikace: N.aplikace, obrazovka: String(N.obrazovka() || '').slice(0, 120), ...(hlasem ? { hlasem: true } : {}) });
       // r.hlas = { nazev, podpis, text }: tuhle odpověď smí přečíst hlas ze serveru (podpis vydal server)
-      N.chat.push({ role: 'assistant', text: r.text || 'Odpověď se nepodařilo sestavit.', ...(r.hlas && r.hlas.podpis ? { hlas: { podpis: r.hlas.podpis, text: r.hlas.text } } : {}) });
+      N.chat.push({ role: 'assistant', text: r.text || 'Odpověď se nepodařilo sestavit.', ...(Array.isArray(r.odkazy) && r.odkazy.length ? { odkazy: r.odkazy.slice(0, 6) } : {}), ...(r.hlas && r.hlas.podpis ? { hlas: { podpis: r.hlas.podpis, text: r.hlas.text } } : {}) });
     } catch (e) {
       N.chat.push({ role: 'assistant', text: e.status === 401 ? 'Chat nápovědy je jen pro přihlášené uživatele a spárované telefony. Návod (📖) je dostupný vždy.' : 'Dotaz se nepodařilo odeslat: ' + e.message });
     }
@@ -391,7 +399,8 @@
       b.title = 'Nápověda – zeptejte se na funkce aplikace'; b.onclick = () => chat(); document.body.appendChild(b);
     }
   }
-  KP.napoveda = { nastav, otevri, chat, md, zavri };
+  function zapomen() { N.chat = []; ulozChat(); zavriChat(); }
+  KP.napoveda = { nastav, otevri, chat, md, zavri, zapomen };
   // na úzkém telefonu (karta) jen 📖 – Vzhled je pak v okně nápovědy
   KP.tlacitkaHlavicky = ({ vzhled = true } = {}) => '<button class="topikona noprint" data-kp="napoveda" title="Nápověda – návod s obrázky a chat" aria-label="Nápověda">📖</button>'
     + (vzhled ? '<button class="topikona noprint" data-kp="vzhled" title="Vzhled – barevné schéma (pamatuje se na tomto zařízení)" aria-label="Vzhled">🎨</button>' : '');

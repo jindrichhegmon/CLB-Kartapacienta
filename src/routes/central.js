@@ -13,6 +13,7 @@ import { podepis, overSession, hashHeslo, overHeslo, generujHeslo, zasifruj, des
 import { audit, zapisDenik, dalsiKod, planAktualni, garant, opravneni, ulozPlan, normalizujPlan, puvodPlanu, roleSeznam, roleNahledu, stavPredani, MIME_PRO_PACIENTA, VYZVA_OBNOVIT, roleOsoby, ROLE_OSOBY, TYPY_POSKYTOVATELE, TYPY_DENIKU, LIMITY, CILE } from '../kp.js';
 import { rozborZpravy, latka } from '../ai.js';
 import { seznamSukl, lekText } from '../sukl.js';
+import { cislaBezKarty, registracePatri } from '../linka.js';
 import { normTel, hezkyTel, smsDostupne, smsDuvod, posliSms } from '../telefon.js';
 import { zalozPrenos, stavPrenosu, zrusPrenos, normalizujKod, formatujKod, PRENOS_KOD_RE, nahledPrenosu, potvrdCekani, vydejCislo } from '../prenos.js';
 import { nastaveniPd, pdVolej, predejZhorseniPd, synchronizujPacienta, stavSync, zpravyPd, posliZpravuPd, lekyPd, ulozLekPd, smazLekPd, uzivatelePd, PD_API_VYCHOZI, popisyDiagnoz, hledejDiagnozy } from '../pecedoma.js';
@@ -24,24 +25,30 @@ const TTL = 12 * 3600;
 const tenantRe = /^[A-Z0-9]{16}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Přihlášený uživatel centrály z platné session (ses = overSession(…), typ 'kp') – role a pracoviště se čtou znovu z DB.
+ *  0.11.158: samostatně, aby stejná pravidla (přepnutá role X-KP-Role, jednoduchý režim) platila i pro chat nad daty (src/asistent.js). */
+export async function nactiUzivatele(q, ses, req) {
+  const u = await q.one(`SELECT u.UzivatelID, u.Jmeno, u.Login, u.Role, u.Aktivni, u.PoskytovatelID, u.Telefon, u.MusiZmenitHeslo, p.Nazev AS Poskytovatel, p.Typ AS TypPoskytovatele, p.SmiBytGarant
+    FROM dbo.A_KP_Uzivatel u JOIN dbo.A_KP_Poskytovatel p ON p.PoskytovatelID = u.PoskytovatelID WHERE u.UzivatelID = @u`, { u: ses.uzivatelId });
+  if (!u || !u.Aktivni) throw chyba('Účet není aktivní', 401);
+  const nast = Object.fromEntries((await q.all(`SELECT Klic, Hodnota FROM dbo.A_KP_Nastaveni WHERE Klic IN ('KP_AKTIVNI', 'REZIM_JEDNODUCHY')`)).map((x) => [x.Klic, x.Hodnota]));
+  if (nast.KP_AKTIVNI !== '1') throw chyba('Karta pacienta je pro tuto organizaci vypnutá', 403);
+  // 0.11.112: správce si smí přepnout roli (hlavička X-KP-Role) – jen na stejná nebo nižší práva; jednoduchý režim se správce netýká
+  const roleVlastni = roleSeznam(u.Role);
+  const chce = String(req.headers['x-kp-role'] || '').toLowerCase().trim();
+  const role = chce && chce !== 'admin' && roleNahledu(roleVlastni).includes(chce) ? [chce] : roleVlastni;
+  return { jednoduchy: nast.REZIM_JEDNODUCHY === '1' && !role.includes('admin'), rezimJednoduchy: nast.REZIM_JEDNODUCHY === '1', roleVlastni, roleNahled: role === roleVlastni ? null : chce,
+    tenant: ses.tenant, uzivatelId: u.UzivatelID, jmeno: u.Jmeno, login: u.Login, role, poskytovatelId: u.PoskytovatelID,
+    poskytovatel: u.Poskytovatel, typPoskytovatele: u.TypPoskytovatele, smiBytGarant: !!u.SmiBytGarant, telefon: u.Telefon, musiZmenitHeslo: !!u.MusiZmenitHeslo, ip: ip(req) };
+}
+
 /** Přihlášený uživatel v kontextu tenanta: fn(q, s, req). */
 function sUzivatelem(fn, { admin = false, lekar = false } = {}) {
   return h(async (req, res) => {
     const ses = overSession(bearer(req));
     if (!ses || ses.typ !== 'kp' || !tenantRe.test(ses.tenant || '')) throw chyba('Přihlášení vypršelo – přihlaste se prosím znovu', 401);
     return vTenantu(ses.tenant, async (q) => {
-      const u = await q.one(`SELECT u.UzivatelID, u.Jmeno, u.Login, u.Role, u.Aktivni, u.PoskytovatelID, u.Telefon, u.MusiZmenitHeslo, p.Nazev AS Poskytovatel, p.Typ AS TypPoskytovatele, p.SmiBytGarant
-        FROM dbo.A_KP_Uzivatel u JOIN dbo.A_KP_Poskytovatel p ON p.PoskytovatelID = u.PoskytovatelID WHERE u.UzivatelID = @u`, { u: ses.uzivatelId });
-      if (!u || !u.Aktivni) throw chyba('Účet není aktivní', 401);
-      const nast = Object.fromEntries((await q.all(`SELECT Klic, Hodnota FROM dbo.A_KP_Nastaveni WHERE Klic IN ('KP_AKTIVNI', 'REZIM_JEDNODUCHY')`)).map((x) => [x.Klic, x.Hodnota]));
-      if (nast.KP_AKTIVNI !== '1') throw chyba('Karta pacienta je pro tuto organizaci vypnutá', 403);
-      // 0.11.112: správce si smí přepnout roli (hlavička X-KP-Role) – jen na stejná nebo nižší práva; jednoduchý režim se správce netýká
-      const roleVlastni = roleSeznam(u.Role);
-      const chce = String(req.headers['x-kp-role'] || '').toLowerCase().trim();
-      const role = chce && chce !== 'admin' && roleNahledu(roleVlastni).includes(chce) ? [chce] : roleVlastni;
-      const s = { jednoduchy: nast.REZIM_JEDNODUCHY === '1' && !role.includes('admin'), rezimJednoduchy: nast.REZIM_JEDNODUCHY === '1', roleVlastni, roleNahled: role === roleVlastni ? null : chce,
-        tenant: ses.tenant, uzivatelId: u.UzivatelID, jmeno: u.Jmeno, login: u.Login, role, poskytovatelId: u.PoskytovatelID,
-        poskytovatel: u.Poskytovatel, typPoskytovatele: u.TypPoskytovatele, smiBytGarant: !!u.SmiBytGarant, telefon: u.Telefon, musiZmenitHeslo: !!u.MusiZmenitHeslo, ip: ip(req) };
+      const s = await nactiUzivatele(q, ses, req);
       if (admin && !s.role.includes('admin')) throw chyba('Tuto akci smí jen správce organizace', 403);
       // 0.11.111: v jednoduchém režimu smí „lékařské“ akce (založit pacienta…) každý, kdo zapisuje – lékař i sestra
       if (lekar && !s.role.includes('lekar') && !(s.jednoduchy && s.role.some((r) => r !== 'ctenar'))) throw chyba('Tuto akci smí jen lékař', 403);
@@ -152,7 +159,7 @@ central.post('/heslo', sUzivatelem(async (q, s, req) => {
 }));
 
 /* ---------------- přehled pacientů a upozornění ---------------- */
-const VIDITELNI = `(@admin = 1 OR EXISTS (SELECT 1 FROM dbo.A_KP_Tym t WHERE t.PacientID = p.PacientID AND t.PoskytovatelID = @ps AND t.Aktivni = 1)
+export const VIDITELNI = `(@admin = 1 OR EXISTS (SELECT 1 FROM dbo.A_KP_Tym t WHERE t.PacientID = p.PacientID AND t.PoskytovatelID = @ps AND t.Aktivni = 1)
   OR EXISTS (SELECT 1 FROM dbo.A_KP_Garance g2 WHERE g2.PacientID = p.PacientID AND g2.PoskytovatelID = @ps AND g2.Stav = 'NAVRZENO'))`;
 
 /** export pacientů (0.11.38): všichni aktivní pacienti, které uživatel vidí – JSON (formát 'CLB-Kartapacienta/pacienti', každá položka je formát
@@ -199,9 +206,9 @@ central.get('/pacienti/export', sUzivatelem(async (q, s, req) => {
   return format === 'csv' ? { format: 'csv', pocet: polozky.length, csv: csvText(polozky) } : { format: 'CLB-Kartapacienta/pacienti', zdroj: 'Karta pacienta', vytvoreno: ted, pocet: polozky.length, pacienti: polozky };
 }));
 
-central.get('/prehled', sUzivatelem(async (q, s, req) => {
-  const stav = req.query.stav === 'UZAVRENY' ? 'UZAVRENY' : 'AKTIVNI';
-  const pacienti = await q.all(`
+/** 0.11.158: přehled pacientů, které uživatel vidí (obrazovka Pacienti i chat nad daty – stejný dotaz, stejná viditelnost). */
+export async function nactiPrehled(q, s, stav = 'AKTIVNI') {
+  return q.all(`
     SELECT p.PacientID AS id, p.KodPrukazu AS kod, p.Jmeno AS jmeno, p.Prijmeni AS prijmeni, ISNULL(p.RokNarozeni, YEAR(p.DatumNarozeni)) AS rok, p.Pobyt AS pobyt, p.Adresa AS adresa, p.Stav AS stav,
       CONVERT(char(16), p.Zalozeno, 120) AS zalozeno, CONVERT(char(16), p.Uzavreno, 120) AS uzavreno,
       pv.Verze AS verze, CONVERT(char(10), pv.PlatnostDo, 23) AS platnostDo, JSON_VALUE(pv.Data, '$.cil') AS cil,
@@ -226,11 +233,15 @@ central.get('/prehled', sUzivatelem(async (q, s, req) => {
     WHERE p.Stav = @stav AND ${VIDITELNI}
     ORDER BY p.Prijmeni, p.Jmeno`, { stav, admin: s.role.includes('admin'), ps: s.poskytovatelId });
 
+}
+
+/** Upozornění přehledu pacientů; jmeno(p) – jak pacienta pojmenovat (chat nad daty dosadí značku místo jména). */
+export function upozorneniPrehledu(pacienti, s, jmeno = (p) => `${p.prijmeni} ${p.jmeno}`) {
   const dnes = new Date(); const d = (x) => (x ? new Date(x.replace(' ', 'T')) : null);
   const upozorneni = [];
   for (const p of pacienti) {
     if (p.stav !== 'AKTIVNI') continue;
-    const jm = `${p.prijmeni} ${p.jmeno}`;
+    const jm = jmeno(p);
     if (p.platnostDo) {
       const dni = Math.ceil((new Date(p.platnostDo) - dnes) / 864e5);
       if (dni < 0) upozorneni.push({ uroven: 'crit', pacientId: p.id, text: `${jm}: plán je po platnosti (${p.platnostDo}) – čeká na revizi` });
@@ -254,7 +265,12 @@ central.get('/prehled', sUzivatelem(async (q, s, req) => {
   }
   const poradi = { crit: 0, warn: 1, info: 2 };
   upozorneni.sort((a, b) => poradi[a.uroven] - poradi[b.uroven] || (b.typ === 'baterie') - (a.typ === 'baterie'));   // mezi naléhavými vybitý telefon nahoře
-  return { pacienti, upozorneni };
+  return upozorneni;
+}
+
+central.get('/prehled', sUzivatelem(async (q, s, req) => {
+  const pacienti = await nactiPrehled(q, s, req.query.stav === 'UZAVRENY' ? 'UZAVRENY' : 'AKTIVNI');
+  return { pacienti, upozorneni: upozorneniPrehledu(pacienti, s) };
 }));
 
 /* ---------------- poskytovatelé (výběr pro tým a předání) ---------------- */
@@ -1011,6 +1027,32 @@ async function telefonyKarty(q, id) {
   for (const x of z) pridej(x.Telefon, (x.Stitek || (x.Rezim === 'PACIENT' ? 'vlastní telefon pacienta' : 'zapůjčený telefon')) + (x.Stav === 'ZABLOKOVANO' ? ' · zablokováno' : ''));
   return { pacient: `${p.Prijmeni || ''} ${p.Jmeno || ''}`.trim(), kod: p.KodPrukazu, telefony: [...mapa.values()].filter((x) => /^\+420\d{9}$/.test(x.telefon)) };
 }
+/** 0.11.156 (pokyn vlastníka): po odebrání karty z telefonu (vrácení, zablokování, deaktivace telefonu, nové číslo, uzavření průkazu)
+ *  se zruší i registrace toho čísla k Lince paliativní podpory, aby se na lince dál nehlásilo jméno pacienta, který v telefonu už není.
+ *  Ruší se jen registrace, která nese příjmení tohoto pacienta – nová karta v témže telefonu se registruje znovu u svého pacienta.
+ *  Nikdy nevyhodí chybu (odebrání karty se kvůli nedostupné PéčeDoma nesmí zastavit). Vrací počet zrušených registrací. */
+export async function srovnejLinku(q, pacientId, uzivatelId = null, kdo = 'systém') {
+  try {
+    const p = await q.one(`SELECT TelefonKarty, Prijmeni, Stav FROM dbo.A_KP_Pacient WHERE PacientID = @p`, { p: pacientId });
+    if (!p) return 0;
+    const z = await q.all(`SELECT Telefon, Stav FROM dbo.A_KP_Zarizeni WHERE PacientID = @p AND Telefon IS NOT NULL`, { p: pacientId });
+    const cisla = cislaBezKarty({ telKarty: normTel(p.TelefonKarty), zarizeni: z.map((x) => ({ telefon: normTel(x.Telefon), stav: x.Stav })), aktivniPacient: p.Stav === 'AKTIVNI' });
+    if (!cisla.length) return 0;
+    const nast = await nastaveniPd(q);
+    if (nast.portal === 'plus' || !nast.nastaveno) return 0;
+    const stav = (await pdVolej(nast, 'linka', { telefony: cisla })).stav || {};
+    let n = 0;
+    for (const tel of cisla) {
+      const r = stav[tel.slice(-9)];
+      if (!r || !r.registrovan || !registracePatri(r.nazev, p.Prijmeni)) continue;
+      await pdVolej(nast, 'linka-nastav', { telefon: tel, aktivni: false, kdo });
+      await zapisDenik(q, { pacientId, typ: 'Systém', text: `Registrace telefonu ${hezkyTel(tel)} k Lince paliativní podpory zrušena – karta pacienta už v tomto telefonu není. Nová karta v témže telefonu se k lince registruje znovu.`, autor: kdo, role: 'system', uzivatelId });
+      await audit(q, { uzivatelId, kdo, pacientId, akce: 'linka: zrušení registrace (karta odebrána z telefonu)', detail: hezkyTel(tel) });
+      n++;
+    }
+    return n;
+  } catch (e) { console.error('srovnejLinku', pacientId, String(e && e.message || e)); return 0; }
+}
 central.get('/pacient/:id/linka', sUzivatelem(async (q, s, req) => {
   const id = pid(req); const op = await opravneni(q, s, id);
   if (!op.zapis) throw chyba('Linku vidí tým kolem pacienta', 403);
@@ -1034,7 +1076,11 @@ central.post('/pacient/:id/linka', sUzivatelem(async (q, s, req) => {
   const aktivni = !!req.body.aktivni;
   const nast = await nastaveniPd(q);
   if (nast.portal === 'plus') throw chyba('Linka paliativní podpory je jen v PéčeDoma Centra LB');
-  await pdVolej(nast, 'linka-nastav', { telefon: tel, aktivni, nazev: `${t.pacient} · Karta ${t.kod || ''} · ${x.popis}`.slice(0, 200), kdo: s.jmeno });
+  const reg = { telefon: tel, aktivni, nazev: `${t.pacient} · Karta ${t.kod || ''} · ${x.popis}`.slice(0, 200), kdo: s.jmeno };
+  const r = await pdVolej(nast, 'linka-nastav', reg);
+  // 0.11.156: číslo už bylo k lince registrované (třeba na předchozího pacienta v témže telefonu) – PéčeDoma by nechala staré jméno,
+  // proto se registrace zruší a založí znovu na tohoto pacienta
+  if (aktivni && r.existoval) { await pdVolej(nast, 'linka-nastav', { ...reg, aktivni: false }); await pdVolej(nast, 'linka-nastav', reg); }
   await zapisDenik(q, { pacientId: id, typ: 'Systém', text: aktivni ? `Telefon ${x.hezky} (${x.popis}) registrován k Lince paliativní podpory.` : `Registrace telefonu ${x.hezky} k Lince paliativní podpory zrušena.`, autor: s.jmeno, role: 'system', uzivatelId: s.uzivatelId });
   await audit(q, { uzivatelId: s.uzivatelId, kdo: s.jmeno, pacientId: id, akce: aktivni ? 'linka: registrace telefonu' : 'linka: zrušení registrace', detail: x.hezky, ip: s.ip });
   return { registrovan: aktivni };
@@ -1366,6 +1412,7 @@ central.post('/pacient/:id/uzavrit', sUzivatelem(async (q, s, req) => {
   await q.exec(`UPDATE dbo.A_KP_Garance SET Stav = CASE WHEN Stav = 'PLATNA' THEN 'UKONCENA' ELSE 'ODMITNUTO' END, Do = SYSDATETIME() WHERE PacientID = @p AND Stav IN ('PLATNA', 'NAVRZENO')`, { p: id });
   await q.exec(`UPDATE dbo.A_KP_Zarizeni SET Stav = 'ZABLOKOVANO', ParovaciKod = NULL WHERE PacientID = @p AND Stav IN ('SPAROVANO', 'CEKA')`, { p: id });
   await q.exec(`UPDATE dbo.A_KP_Pin SET Aktivni = 0 WHERE PacientID = @p`, { p: id });
+  await srovnejLinku(q, id, s.uzivatelId, s.jmeno);   // 0.11.156
   await zapisDenik(q, { pacientId: id, typ: 'Ukončení', text: `Průkaz uzavřen: ${duvod}. Telefon se při příštím připojení vymaže.`, autor: s.jmeno, role: 'lekar', uzivatelId: s.uzivatelId });
   await audit(q, { uzivatelId: s.uzivatelId, kdo: s.jmeno, pacientId: id, akce: 'uzavření průkazu', detail: duvod, ip: s.ip });
 }));
@@ -1552,6 +1599,7 @@ export async function srovnejTymyTelefonu(q, pacientId, uzivatelId = null, kdo =
     await audit(q, { uzivatelId, kdo, pacientId, akce: 'přístup ke kartě (tým)', detail: `− ${r.Nazev} (${r.Pracoviste}) – už není v telefonu ${hezkyTel(r.ZdrojTelefon)}` });
     odebrano++;
   }
+  await srovnejLinku(q, pacientId, uzivatelId, kdo);   // 0.11.156: s kartou odejde z telefonu i registrace k Lince paliativní podpory
   return odebrano;
 }
 
@@ -1978,8 +2026,9 @@ central.post('/uzivatel', sUzivatelem(async (q, s, req) => {
   return { heslo };
 }, { admin: true }));
 
+// 0.11.157: Správa → Telefony ukazuje i číslo přiděleného telefonu (z.Telefon) a jméno pacienta (jen správce – celá organizace)
 central.get('/zarizeni', sUzivatelem(async (q) => ({
-  zarizeni: await q.all(`SELECT z.ZarizeniID AS id, z.Stitek AS stitek, z.Stav AS stav, p.KodPrukazu AS kod, p.PacientID AS pacientId, CONVERT(char(16), z.Sparovano, 120) AS sparovano,
+  zarizeni: await q.all(`SELECT z.ZarizeniID AS id, z.Stitek AS stitek, z.Telefon AS telefon, z.Stav AS stav, p.KodPrukazu AS kod, p.PacientID AS pacientId, p.Prijmeni AS prijmeni, p.Jmeno AS jmeno, p.Stav AS pacStav, CONVERT(char(16), z.Sparovano, 120) AS sparovano,
       CONVERT(char(16), z.PosledniSync, 120) AS sync, z.Baterie AS baterie, z.VerzeAplikace AS verze, z.DelkaFronty AS fronta, z.VerzePlanuVZarizeni AS verzePlanu, z.Rezim AS rezim
     FROM dbo.A_KP_Zarizeni z LEFT JOIN dbo.A_KP_Pacient p ON p.PacientID = z.PacientID ORDER BY CASE z.Stav WHEN 'SPAROVANO' THEN 0 ELSE 1 END, z.PosledniSync DESC`),
 }), { admin: true }));

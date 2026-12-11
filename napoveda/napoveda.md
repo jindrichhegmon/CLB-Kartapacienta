@@ -164,6 +164,8 @@ U každého léku je také štítek původu: u propojeného pacienta **zapsáno 
 
 Vpravo pod telefonem u pacienta je panel **Výjezdy záchranné služby** – posledních 10 zápisů posádek (nejnovější nahoře), starší jsou v Deníku. Stejné zápisy vidí posádka na zamčené kartě.
 
+Pod ním je panel **Zhoršení stavu** (od 0.11.157) – posledních 10 zápisů zhoršení a jeho ukončení, i těch ze zamčené karty (označené jako neověřené). Když zhoršení probíhá, je u něj tlačítko **Stav stabilizován**, které zhoršení ukončí (smí každý, kdo smí zapisovat do deníku).
+
 V detailu pacienta jsou vysvětlující poznámky sbalené na konci každé záložky v bloku **ⓘ Vysvětlivky** (rozbalí se klepnutím), aby záložky ukazovaly jen údaje a tlačítka.
 
 ![Detail pacienta – krizová karta](/napoveda/img/c-karta.png)
@@ -331,6 +333,7 @@ Panel **📞 Linka paliativní podpory** v záložce Telefon a PINy ukazuje vše
 
 - **Aktivovat** zaregistruje číslo k lince, **Deaktivovat** registraci zruší (obojí s potvrzením). Mění lékař nebo garant, ostatní v týmu stav jen vidí.
 - Registrace se zapisuje do **PéčeDoma** – je to stejný seznam, jaký ukazuje filtr 📞 Linka v Klientech a zelený pruh „registrován k lince ✓“ v Datech klienta. Číslo registrované už z PéčeDoma má poznámku „z PéčeDoma“.
+- **Po odebrání karty z telefonu** (vrácení nebo zablokování telefonu, deaktivace telefonu, nové číslo telefonu s kartou, uzavření průkazu) se registrace toho čísla k lince **zruší sama**, aby se na lince dál nehlásilo jméno pacienta, který v telefonu už není. Když do stejného telefonu nahrajete kartu jiného pacienta, číslo u něj **aktivujte znovu** – na lince se pak hlásí jeho jméno.
 - Každá změna se zapíše do deníku pacienta (Systém) a do logu přístupů.
 - Linka je jen v PéčeDoma Centra LB; v organizaci napojené na PéčeDoma Plus je panel jen informativní.
 
@@ -608,7 +611,7 @@ Vysvětlující texty nejsou mezi údaji: obrazovka ukazuje jen důležité info
 
 ![Telefon – nejbližší návštěva z PéčeDoma na Kartě](/napoveda/img/k-navsteva.png)
 
-Po odemknutí jsou dlaždice **Karta, Diagnóza, Plán, Léky, Interní poznámky, Poznámky pacienta, Zprávy** (u pacienta propojeného s PéčeDoma)**, Zhoršení, Kontakty, Tým**; diagnóza je prvním oddílem krizové karty, takže je vidět už na zamčené první stránce. **Léky** jsou jedny: u pacienta propojeného s PéčeDoma přímo z PéčeDoma, jinak z plánu péče. **Lékař** (odemčení kódem lékaře nebo PINem lékaře) vidí na dlaždici Léky u propojeného pacienta rovnou jeden upravitelný seznam po skupinách (SOS léky, Opioidy, Pravidelná medikace, Parenterálně) s tlačítky **Upravit**, **Vyřadit** a **Přidat lék** – stejně jako v PéčeDoma; zápis jde do PéčeDoma a potřebuje připojení. Ostatní role vidí léky jen ke čtení (SOS léky, Opioidy, Pravidelná medikace).
+Po odemknutí jsou dlaždice **Karta, Diagnóza, Plán, Léky, Interní poznámky, Poznámky pacienta, Zprávy** (u pacienta propojeného s PéčeDoma)**, Kontakty, Tým** (Zhoršení je od 0.11.157 jen na zamčené kartě); diagnóza je prvním oddílem krizové karty, takže je vidět už na zamčené první stránce. **Léky** jsou jedny: u pacienta propojeného s PéčeDoma přímo z PéčeDoma, jinak z plánu péče. **Lékař** (odemčení kódem lékaře nebo PINem lékaře) vidí na dlaždici Léky u propojeného pacienta rovnou jeden upravitelný seznam po skupinách (SOS léky, Opioidy, Pravidelná medikace, Parenterálně) s tlačítky **Upravit**, **Vyřadit** a **Přidat lék** – stejně jako v PéčeDoma; zápis jde do PéčeDoma a potřebuje připojení. Ostatní role vidí léky jen ke čtení (SOS léky, Opioidy, Pravidelná medikace).
 
 ![Telefon – lékař upravuje léky](/napoveda/img/k-leky-lekar.png) U pacienta propojeného s PéčeDoma má krizová karta po odemknutí lékařem nebo členem týmu zelený oddíl **PŘÍŠTÍ NÁVŠTĚVA · PéčeDoma** (kdy a kdo přijde; zamčená karta a rodina ho nevidí) a SOS léky v kartě jsou ty z PéčeDoma. Po odemknutí je na Kartě i panel **PéčeDoma** s posledními dvěma zprávami (vidět rovnou, bez rozklikávání) a tlačítkem **💬 Napsat týmu PéčeDoma**; celé vlákno – všechno, co pacient a rodina napsali z aplikace PéčeDoma (dříve i z Mého průkazu), a odpovědi týmu – má od 0.11.34 vlastní dlaždici **Zprávy** s tlačítkem **💬 Odpovědět**. Lékař (i praktický) zprávy na telefonu **jen čte** – z telefonu se píše za stranu pacienta, lékař odpovídá z portálu PéčeDoma (Data klienta → Zprávy) nebo z centrály Karty, kde zpráva jde za Tým PéčeDoma: rodina nebo tým u pacienta napíše sestrám a lékaři, zpráva se objeví v PéčeDoma u klienta (Data klienta → Zprávy) i v aplikaci PéčeDoma klienta a odpověď přijde sem. Zprávy jsou barevně podle autora: **modře** píše poskytovatel (lékař, sestry, tým PéčeDoma), **fialově** strana klienta (pacient, rodina, karta u lůžka) – stejně v centrální aplikaci. Píše se pod jménem a rolí odemknutí (např. „rodina Jana Zkušební“), chat potřebuje připojení k internetu.
 
@@ -626,6 +629,8 @@ Po odemknutí jsou dlaždice **Karta, Diagnóza, Plán, Léky, Interní poznámk
 **Návrat z nemocnice na zamčeném telefonu** (od 0.11.145): pod zápisem výjezdu ZZS je **sbalený** panel **Návrat z nemocnice – zápis** (od 0.11.146 se rozbalí klepnutím, používá se výjimečně) – pro toho, kdo pacienta přivezl nebo převzal a PIN nemá (rodina, řidič sanitky, sestra). Vyplní stejná pole a navíc své jméno a kdo je. V deníku je zápis označený jako *neověřený* (role „bez přihlášení“), stejně jako výjezd ZZS. U pacienta propojeného s PéčeDoma se návrat z nemocnice (zapsaný kdekoli) přenese i do PéčeDoma – Data klienta → 🪪 Z Karty pacienta, historie zhoršení a návratů (PéčeDoma 3.43).
 
 ![Zamčený telefon – zápis návratu z nemocnice bez PINu](/napoveda/img/k-navrat-zamceno.png)
+
+**Zhoršení stavu – jen na zamčeném telefonu** (od 0.11.157; po odemknutí dlaždice Zhoršení není): pod zápisem výjezdu ZZS je panel **Zhoršení stavu – zápis** – stejný průvodce jako v dlaždici Zhoršení (co pozoruji, co jsem udělal(a), komu jsem volal(a)) a navíc **své jméno a kdo jste** (povinné). Když zhoršení probíhá, je v panelu místo průvodce tlačítko **Stav stabilizován**: vyplňte jméno a zhoršení se ukončí. Oba zápisy jdou bez PINu, v deníku jsou označené jako *neověřené*. Během zhoršení je vedle **Stav stabilizován** i tlačítko **Další zhoršení** – když se stav dál horší, znovu otevře průvodce. Po stabilizaci ukazuje panel zelený pruh **Stav stabilizován** a také tlačítko **Další zhoršení**. Panel **Průkazy v tomto telefonu** (přidání dalšího pacienta) je úplně dole. **Poslední zápis** (nebo aktuální zhoršení) ukazuje krizová karta jen na zamčeném telefonu, po odemknutí ne.
 
 - **Poznámky pacienta** – přání a hodnoty, poznámky a otázky, které pacient dříve poslal z aplikace Můj průkaz (zrušená v 0.11.111); jen ke čtení.
 
@@ -677,12 +682,21 @@ Tlačítko **📖** otevře tento návod rovnou na kapitole k obrazovce, kterou 
 
 ### Chat nápovědy
 
-Tlačítko **💬 Zeptat se** (nebo modré **?** vlevo dole v centrální aplikaci) otevře chat. Asistent odpovídá česky **jen podle tohoto návodu**, ví, kterou obrazovku máte otevřenou, a na konci odpovědi nabídne odkaz na kapitolu návodu.
+Tlačítko **💬 Zeptat se** (nebo modré **?** vlevo dole v centrální aplikaci) otevře chat. Asistent odpovídá česky podle tohoto návodu (v centrální aplikaci i z dat – viz níže), ví, kterou obrazovku máte otevřenou, a na konci odpovědi nabídne odkaz na kapitolu návodu.
 
 ![Chat nápovědy](/napoveda/img/c-chat.png)
 
-- Chat **nevidí data pacientů**. Do dotazu nepište jména, rodná čísla ani telefony – dotaz projde anonymizační bránou, a kdyby v něm identifikátor zůstal, neodešle se.
-- Chat mohou používat přihlášení uživatelé a spárované telefony. Konverzace zůstává jen v tomto okně prohlížeče (tlačítko **Nový** ji smaže).
+- **V centrální aplikaci odpovídá chat i z dat** (od 0.11.158) – na stejné otázky, na které byste jinak hledali v obrazovkách: *Kterým pacientům končí platnost plánu?*, *Jaký telefon má paní Nováková u lůžka?*, *Co se u pana Svobody dělo za poslední tři dny?*, *Kdo má teď zhoršení stavu?*, *Které telefony mají slabou baterii?*, *Jaké SOS léky má pacient KP-…?*. Ptát se můžete jménem pacienta, kódem průkazu nebo číslem telefonu.
+  - Chat vidí **jen pacienty, které vidíte vy** (pracoviště v týmu kolem pacienta, správce celou organizaci; když si správce přepne roli, platí přepnutá role). Údaje jen čte – nic nezapisuje, nemění ani neodesílá.
+  - Pod odpovědí jsou tlačítka **👤 se jménem pacienta** – otevřou jeho detail.
+
+  ![Chat nad daty – kterým pacientům končí platnost plánu](/napoveda/img/c-chat-data.png)
+
+  - **Jména se do AI neposílají:** server je v dotazu i v datech nahradí značkami a skutečné údaje vrátí až do odpovědi pro vás. Rodné číslo, datum narození a PINy chat neukáže nikdy. Rodné číslo do dotazu nepište – dotaz s ním se neodešle.
+  - Otevření údajů pacienta z chatu se zapíše do **logu přístupů** pacienta (stejně jako otevření detailu).
+  - Odpověď s údaji pacientů čte nahlas jen hlas vašeho zařízení, nikdy hlas ze serveru. Jméno pacienta raději **napište**, než nadiktujte (diktování zpracovává prohlížeč).
+- Na kartě v telefonu a ve správě tenantů chat **data pacientů nevidí** a odpovídá jen podle návodu. Do dotazu tam nepište jména, rodná čísla ani telefony – dotaz projde anonymizační bránou, a kdyby v něm identifikátor zůstal, neodešle se.
+- Chat mohou používat přihlášení uživatelé a spárované telefony. Konverzace zůstává jen v tomto okně prohlížeče (tlačítko **Nový** ji smaže, smaže se i odhlášením).
 
 **Hlas v chatu (od 0.11.153, stejně jako v nápovědě Ordinace a PéčeDoma):**
 
@@ -703,7 +717,7 @@ Tlačítko **💬 Zeptat se** (nebo modré **?** vlevo dole v centrální aplika
 - Pacienta vidí jen pracoviště v týmu kolem pacienta a správce organizace. Každé zobrazení a změna se zapisuje do neměnného logu přístupů.
 - Telefon: data v telefonu jsou šifrovaná klíčem, který nejde z telefonu vyexportovat; v databázi je jen otisk tokenu telefonu. Zablokovaný nebo uzavřený průkaz se ze zapůjčeného telefonu při připojení vymaže.
 - **Průkaz pacienta** (vlastní telefon pacienta): data má jen pacientův telefon, šifrovaná jeho PINem. Údaje od lékaře si zkopíruje jednosměrně na svůj pokyn; z Průkazu se do Karty ani týmu nic neposílá.
-- **AI jen anonymně**: rozbor propouštěcí zprávy i chat nápovědy dostávají text až po anonymizaci (jména, rodná čísla, data, adresy, telefony, e-maily → značky). Když v textu zůstane něco jako identifikátor, dotaz se neodešle.
+- **AI jen anonymně**: rozbor propouštěcí zprávy i chat nápovědy (v centrále i údaje, které chat čte z databáze) dostávají text až po anonymizaci (jména, rodná čísla, data, adresy, telefony, e-maily → značky). Když v textu zůstane něco jako identifikátor, dotaz se neodešle.
 - Deník, historie garance, verze plánu a log přístupů nejde mazat ani přepisovat.
 
 ## 18. Časté otázky
