@@ -164,6 +164,8 @@ U každého léku je také štítek původu: u propojeného pacienta **zapsáno 
 
 Vpravo pod telefonem u pacienta je panel **Výjezdy záchranné služby** – posledních 10 zápisů posádek (nejnovější nahoře), starší jsou v Deníku. Stejné zápisy vidí posádka na zamčené kartě.
 
+Pod ním je panel **Zhoršení stavu** (od 0.11.157) – posledních 10 zápisů zhoršení a jeho ukončení, i těch ze zamčené karty (označené jako neověřené). Když zhoršení probíhá, je u něj tlačítko **Stav stabilizován**, které zhoršení ukončí (smí každý, kdo smí zapisovat do deníku).
+
 V detailu pacienta jsou vysvětlující poznámky sbalené na konci každé záložky v bloku **ⓘ Vysvětlivky** (rozbalí se klepnutím), aby záložky ukazovaly jen údaje a tlačítka.
 
 ![Detail pacienta – krizová karta](/napoveda/img/c-karta.png)
@@ -627,6 +629,8 @@ Po odemknutí jsou dlaždice **Karta, Diagnóza, Plán, Léky, Interní poznámk
 **Návrat z nemocnice na zamčeném telefonu** (od 0.11.145): pod zápisem výjezdu ZZS je **sbalený** panel **Návrat z nemocnice – zápis** (od 0.11.146 se rozbalí klepnutím, používá se výjimečně) – pro toho, kdo pacienta přivezl nebo převzal a PIN nemá (rodina, řidič sanitky, sestra). Vyplní stejná pole a navíc své jméno a kdo je. V deníku je zápis označený jako *neověřený* (role „bez přihlášení“), stejně jako výjezd ZZS. U pacienta propojeného s PéčeDoma se návrat z nemocnice (zapsaný kdekoli) přenese i do PéčeDoma – Data klienta → 🪪 Z Karty pacienta, historie zhoršení a návratů (PéčeDoma 3.43).
 
 ![Zamčený telefon – zápis návratu z nemocnice bez PINu](/napoveda/img/k-navrat-zamceno.png)
+
+**Zhoršení stavu na zamčeném telefonu** (od 0.11.157): pod zápisem výjezdu ZZS je panel **Zhoršení stavu – zápis** – stejný průvodce jako v dlaždici Zhoršení (co pozoruji, co jsem udělal(a), komu jsem volal(a)) a navíc **své jméno a kdo jste** (povinné). Když zhoršení probíhá, je v panelu místo průvodce tlačítko **Stav stabilizován**: vyplňte jméno a zhoršení se ukončí. Oba zápisy jdou bez PINu, v deníku jsou označené jako *neověřené*. Dole na zamčené kartě je i panel **Předchozí zhoršení**.
 
 - **Poznámky pacienta** – přání a hodnoty, poznámky a otázky, které pacient dříve poslal z aplikace Můj průkaz (zrušená v 0.11.111); jen ke čtení.
 
