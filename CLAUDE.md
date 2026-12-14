@@ -1,7 +1,10 @@
 # Pravidla pro práci v tomto repozitáři
 
 - Komunikace a texty v UI česky. Kód: ES moduly, Node 22, Express, `mssql`; frontend bez build kroku (čisté HTML/JS v `public/`).
-- **Nepoužívat Make.** Vše běží na vlastním serveru (`src/server.js`) na VPS, zatím ne na Netlify.
+- **Nepoužívat Make.** Vše běží na vlastním serveru (`src/server.js`) na VPS. Výjimka (od 0.11.159, pokyn vlastníka 14. 12. 2026):
+  centrála se spouští i z Netlify **kartapacienta-centrala** (https://kartapacienta-centrala.netlify.app, bez napojení na git) – jen statické
+  stránky z `public/`, `/api/*` Netlify předává na server na VPS (`nastroje/centrala-netlify/sestavit.sh`, nasazení `nasadit.sh`).
+  Karta v telefonu a adresy na VPS se nemění. Po změně `public/` nasadit VPS i Netlify.
 - Databáze PeceDomaPlus: každá nová tabulka má prefix `A_KP_`, první sloupec `IDTENANT char(16)` s `DEFAULT SESSION_CONTEXT`,
   FK na `dbo.Tenants`, index `IX_<tab>_Tenant` a predikáty v `sec.TenantPolicy` (doplní `sql/02_kp_rls.sql`). DDL idempotentní.
 - Do DB jen přes `vTenantu(tenant, q => …)` z `src/db.js`. `'*'` jen ve správě tenantů a migracích. Žádné SQL z prohlížeče.

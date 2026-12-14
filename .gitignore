@@ -8,3 +8,4 @@ public/android/*.apk
 
 # spotřeba aplikace Zpráva do Průkazu (vzniká na serveru, do gitu ne)
 data/zprava/
+dist-centrala/
